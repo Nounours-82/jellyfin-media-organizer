@@ -189,13 +189,11 @@ def film_plan(mode):
     index = b.catalog()
     saved = mappings()
     rows = []
-    original = b.build(index)
-    for old in original:
+    initial = b.build(index)
+    variants = {r["source"] for r in initial if r["reason"]=="Plusieurs versions possibles"}
+    for old in initial:
         p = Path(old["source"])
         if old["library"]=="Animé" and EP.search(p.stem):
-            continue
-        variant = old["reason"]=="Plusieurs versions possibles"
-        if variant != (mode=="versions"):
             continue
         item, protection = index.get(str(p), ({}, "Film non indexé"))
         row = dict(old,workflow=mode,files=[],reason="",notice=protection,label=p.name)
@@ -204,8 +202,6 @@ def film_plan(mode):
             require(p.resolve()==p, "Lien interdit")
             key = row["key"] = choice_key(p)
             override = saved.get(key)
-            if variant:
-                row["technical"]=technical(p)
             require(item and protection!="Comptes non vérifiables", protection or "Non indexé")
             require(not (item.get("_playlist") or item.get("LockData") or item.get("LockedFields")
                     or item.get("_multiple") or len(item.get("MediaSources",[]))!=1),
@@ -238,6 +234,21 @@ def film_plan(mode):
             attach(row,p,dest,sorted(p.parent.iterdir()))
         except (RuntimeError,OSError) as exc:
             row["reason"]=str(exc)
+    # Manual matches and differently named releases can resolve to the same film.
+    by_id = defaultdict(list)
+    for r in rows:
+        tmdb=(r.get("providers") or {}).get("Tmdb")
+        if tmdb:
+            by_id[r["library"],str(tmdb)].append(r["source"])
+    for sources in by_id.values():
+        if len(sources)>1:
+            variants.update(sources)
+    rows=[r for r in rows if (r["source"] in variants)==(mode=="versions")]
+    if mode=="versions":
+        for r in rows:
+            p=Path(r["source"])
+            if p.resolve()==p and p.is_file():
+                r["technical"]=technical(p)
     grouped = defaultdict(list)
     for r in rows:
         if not r["reason"]:

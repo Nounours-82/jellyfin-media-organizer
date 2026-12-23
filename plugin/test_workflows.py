@@ -122,6 +122,21 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"Sélection modifiée"):
             w.handle("migrate",["episodes","abc",rows[0]["id"]],[])
 
+    def test_versions_recognized_from_tmdb_despite_unrelated_names(self):
+        index={}
+        for n,name in enumerate(("Titre original.mkv","Autre titre.2015.1080p.mkv")):
+            p=b.ROOT/"Films"/name
+            p.write_bytes(b"test")
+            index[str(p)]=(dict(Name="Film",ProductionYear=2015,Id=str(n),
+                                ProviderIds={"Tmdb":"123"},MediaSources=[{}]),"")
+        self.start(patch.object(b,"catalog",return_value=index))
+        self.start(patch.object(w,"technical",side_effect=["1920 × 804","3840 × 2160"]))
+        self.assertFalse(w.film_plan("advanced"))
+        versions=w.film_plan("versions")
+        self.assertEqual(len(versions),2)
+        self.assertFalse(any(r["reason"] for r in versions))
+        self.assertNotEqual(versions[0]["target"],versions[1]["target"])
+
     def test_movie_history_and_collection(self):
         p=b.ROOT/"Films"/"Film (2008).mkv"
         p.write_bytes(b"test")
