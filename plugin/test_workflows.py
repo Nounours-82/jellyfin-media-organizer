@@ -138,6 +138,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(data[0]["users"]["u"]["IsFavorite"])
         self.assertEqual(data[0]["groups"],{"g":"Coffret"})
         self.assertNotIn("users",rows[0])
+        choice={"name":"Film","year":2008,"providers":{"Tmdb":"123"}}
+        self.start(patch.object(w,"mappings",return_value={w.choice_key(p):choice}))
+        confirmed=w.film_plan("advanced")
+        self.assertFalse(confirmed[0]["reason"])
+        self.assertFalse(confirmed[0]["manual"])
+        self.assertEqual(w.snapshot(confirmed)[0]["groups"],{"g":"Coffret"})
+        choice["providers"]["Tmdb"]="456"
+        self.assertIn("coffret",w.film_plan("advanced")[0]["reason"])
 
     def test_local_episode_metadata_and_undo(self):
         from xml.etree import ElementTree as xml

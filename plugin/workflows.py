@@ -221,10 +221,18 @@ def film_plan(mode):
                 require(not parsed or parsed==year, "Année différente, confirmer avec TMDb")
             title = re.sub(r"\s*\("+str(year)+r"\)$","",title)
             dest = p.parent/f"{title} ({year}) [tmdbid-{providers['Tmdb']}]"
-            row.update(providers=providers,label=f"{title} ({year})",manual=bool(override),episode=False,
+            # Confirming the same film keeps its metadata and collection links.
+            original = item.get("ProviderIds") or {}
+            confirmed = bool(override and original.get("Tmdb")==providers["Tmdb"]
+                             and item.get("ProductionYear")==year
+                             and all(not original.get(k) or original[k]==v
+                                     for k,v in providers.items() if v and k in ("Imdb","Tvdb")))
+            if confirmed:
+                providers = original
+            row.update(providers=providers,label=f"{title} ({year})",manual=bool(override and not confirmed),episode=False,
                        linked=item.get("_collection",False))
             if item.get("_collection"):
-                require(not override or item["ProviderIds"].get("Tmdb")==providers["Tmdb"],
+                require(not override or confirmed,
                         "Corriger d’abord l’appartenance au coffret dans Jellyfin")
             require(not dest.exists(), "Dossier déjà présent")
             attach(row,p,dest,sorted(p.parent.iterdir()))
