@@ -18,6 +18,9 @@ public sealed class ReportsController : ControllerBase
     private const string Root = "/var/lib/jellyfin/organizer/reports";
     private static volatile string progress = "{}";
 
+    [HttpGet("version")]
+    public IActionResult VersionInfo() => Ok(new { version = typeof(Plugin).Assembly.GetName().Version.ToString() });
+
     [HttpGet("progress")]
     public IActionResult Progress() => Content(progress, "application/json");
     private static readonly Regex Allowed = new(@"\A(scan|dry-run|cleanup|api-check)-[0-9]{8}T[0-9]{6}Z\.json\z");

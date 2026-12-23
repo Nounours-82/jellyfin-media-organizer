@@ -114,11 +114,15 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(nodes['#orgMessage'].textContent,'Conflit');
     const page = nodes['#organizerReportsPage'];
     page.pagehide();
+    const getProgress=context.ApiClient.getJSON;
+    context.ApiClient.getJSON=async url=>url.endsWith('/version')?{Version:'3.4.5.6'}:getProgress(url);
     page.pageshow();
     await Promise.resolve();
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(nodes['#orgPercent'].textContent,'50 %');
     assert.equal(nodes['#orgProgress'].hidden,false);
+    assert.equal(nodes['#orgVersion'].textContent,'v3.4.5.6');
+    assert.equal(nodes['#orgVersion'].hidden,false);
     page.pagehide();
     assert.equal(tick,null);
     context.ApiClient.ajax = async opts => {
