@@ -543,7 +543,7 @@
           add(card,'b',title);
           add(card,'p',h.overview);
           action(card,'Retenir cette fiche',async()=>{
-            if (busy || id!==searchSeq || !window.confirm('Enregistrer cette identification pour le plan ?\n'+title)) return;
+            if (busy || id!==searchSeq) return;
             const saving=++searchSeq;
             busy=true;
             el('CancelFind').disabled=el('Find').disabled=el('Query').disabled=true;

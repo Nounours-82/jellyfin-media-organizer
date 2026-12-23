@@ -1,4 +1,6 @@
-## Jellyfin Organizer 2.4
+## Jellyfin Organizer 2.4.1
+
+Un clic sur « Retenir cette fiche » enregistre le choix TMDb sans confirmation supplémentaire. Les confirmations de déplacement, de mise en quarantaine et de suppression restent en place.
 
 La page de rangement attend le choix d’un traitement avant de charger les médias. L’identifiant TMDb se modifie depuis une carte, sans recharger la page. Les filtres, la position dans la liste et les sélections encore valides sont conservés.
 
