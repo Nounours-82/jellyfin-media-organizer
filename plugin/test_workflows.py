@@ -183,6 +183,46 @@ class WorkflowTests(unittest.TestCase):
         b.handle("restore",[job["id"]])
         self.assertEqual(Path(low["source"]).read_bytes(),b"1920")
         self.assertTrue((b.ROOT/"Films"/"Film-1920-poster.jpg").exists())
+        b.handle("prefer",token)
+        jid=b.handle("history",[])["jobs"][0]["id"]
+        retained=Path(high["source"])
+        isolated=b.QUARANTINE/jid/Path(low["source"]).name
+        item=dict(Path=str(retained),ProviderIds={"Tmdb":"123"})
+        self.start(patch.object(b,"items",return_value=[item]))
+        def probe(path,profile):
+            profile.update((high if path==retained else low)["profile"])
+            return str(profile["width"])
+        self.start(patch.object(w,"technical",side_effect=probe))
+        preview=b.handle("reviewVersion",[jid])
+        self.assertEqual(preview["keep"],str(retained))
+        self.assertEqual(preview["remove"],isolated.name)
+        with self.assertRaises(RuntimeError):
+            b.handle("discardVersion",[jid])
+        with self.assertRaises(RuntimeError):
+            b.handle("discardVersion",[jid,"0"*64])
+        item["ProviderIds"]["Tmdb"]="999"
+        with self.assertRaises(RuntimeError):
+            b.handle("discardVersion",[jid,preview["token"]])
+        item["ProviderIds"]["Tmdb"]="123"
+        moved=retained.rename(retained.with_name("4k.mkv"))
+        with self.assertRaises(RuntimeError):
+            b.handle("discardVersion",[jid,preview["token"]])
+        item["Path"]=str(moved)
+        retained=moved
+        with self.assertRaises(RuntimeError):
+            b.handle("discardVersion",[jid,preview["token"]])
+        self.assertTrue(isolated.exists())
+        new=b.handle("reviewVersion",[jid])
+        with patch.object(b,"idle",side_effect=RuntimeError("Lecture")):
+            with self.assertRaises(RuntimeError):
+                b.handle("discardVersion",[jid,new["token"]])
+        self.assertTrue(isolated.exists())
+        b.handle("discardVersion",[jid,new["token"]])
+        self.assertFalse(isolated.exists())
+        self.assertEqual(retained.read_bytes(),b"3840")
+        self.assertTrue((isolated.parent/"Film-1920-poster.jpg").exists())
+        with self.assertRaises(RuntimeError):
+            b.handle("discardVersion",[jid,new["token"]])
 
     def test_movie_history_and_collection(self):
         p=b.ROOT/"Films"/"Film (2008).mkv"

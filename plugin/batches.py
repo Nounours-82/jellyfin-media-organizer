@@ -463,6 +463,69 @@ def copies(index):
     return rows
 
 
+def review_version(job):
+    import workflows
+    require(job.get("kind")=="quality" and job["state"]=="isolated" and len(job["rows"])==1
+            and re.fullmatch("[a-f0-9]{32}",job["id"]), "Version indisponible")
+    row=job["rows"][0]
+    source=Path(row["source"])
+    require(row["library"] in LIBS and source.parent==ROOT/row["library"]
+            and source.suffix.lower() in org.VIDEO_EXTENSIONS, "Source invalide")
+    isolated=QUARANTINE/job["id"]/source.name
+    require(isolated.resolve()==isolated and isolated.is_file() and stamp(isolated)==job["signature"],
+            "Version isolée absente ou modifiée")
+    # Follow a later Organizer rename only when the original file signature still matches.
+    matches=[]
+    tmdb=row["providers"].get("Tmdb")
+    require(tmdb, "Référence TMDb manquante")
+    for item in items("/Items"+QUERY+"&Fields=Path,ProviderIds"):
+        if (item.get("ProviderIds") or {}).get("Tmdb")!=tmdb or not item.get("Path"):
+            continue
+        path=Path(item["Path"])
+        if (path.is_relative_to(source.parent) and path.resolve()==path and path.is_file()
+                and path.suffix.lower() in org.VIDEO_EXTENSIONS and stamp(path)==row["keepStamp"]):
+            matches.append(path)
+    require(len(matches)==1, "Version conservée absente, modifiée ou non réindexée. Suppression bloquée.")
+    keep=matches[0]
+    require(not os.path.samefile(keep,isolated),"Même fichier")
+    high,low={},{}
+    retained=workflows.technical(keep,high)
+    removed=workflows.technical(isolated,low)
+    require(high and low and high["audio"] and low["audio"] and
+            abs(high["duration"]-low["duration"])<=30 and
+            high["width"]>=low["width"] and high["height"]>=low["height"] and
+            high["width"]*high["height"]>=1.5*low["width"]*low["height"],
+            "Impossible de confirmer la version de meilleure résolution")
+    details=dict(keep=str(keep),remove=source.name,retained=retained,removed=removed,
+                 size=job["signature"][2])
+    details["token"]=identity([job["id"],job["signature"],row["keepStamp"],details,high,low])
+    return details
+
+
+def discard_version(action, ids, jobs):
+    require(len(ids)==(1 if action=="reviewVersion" else 2),"Confirmation manquante")
+    job=next((j for j in jobs if j["id"]==ids[0]),None)
+    require(job and job.get("kind")=="quality","Version introuvable")
+    require(not any(j["state"] in ("pending","moving","restoring","returning","isolating")
+                    for j in jobs),"Terminez le lot en cours avant de supprimer une version")
+    idle()
+    details=review_version(job)
+    if action=="reviewVersion":
+        return details
+    require(ids[1]==details["token"],"Comparaison modifiée. Recommencez depuis le journal.")
+    row=job["rows"][0]
+    path=QUARANTINE/job["id"]/details["remove"]
+    keep=Path(details["keep"])
+    idle()
+    require(keep.resolve()==keep and stamp(keep)==row["keepStamp"] and
+            path.resolve()==path and stamp(path)==job["signature"],"Fichiers modifiés")
+    path.unlink()
+    job.update(state="purged",purgedAt=time.time(),kept=str(keep))
+    save(job)
+    return {"message":"Vidéo supprimée définitivement : "+path.name+
+            ". Version conservée : "+keep.name+". Les annexes restent en quarantaine."}
+
+
 def quarantine(action, ids, jobs):
     require(not QUARANTINE.is_symlink(), "Quarantaine invalide")
     if action in ("isolate","prefer"):
@@ -570,6 +633,8 @@ def handle(action, ids):
         import workflows
         return {"pairs":workflows.quality_plan(),"blockers":blockers(),
                 "pending":any(j["state"] in ("pending","moving","restoring","returning","isolating") for j in jobs)}
+    if action in ("reviewVersion","discardVersion"):
+        return discard_version(action,ids,jobs)
     if action == "copies":
         return {"copies": copies(catalog())}
     if action in ("isolate", "restore", "purge", "prefer"):

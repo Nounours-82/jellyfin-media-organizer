@@ -1,4 +1,6 @@
-## Jellyfin Organizer 2.3
+## Jellyfin Organizer 2.3.1
+
+Depuis le journal, vous pouvez supprimer définitivement une version écartée après comparaison. Le récapitulatif indique la taille, les pistes et la vidéo conservée. Un contrôle final et une confirmation explicite sont nécessaires pour chaque fichier. Les annexes restent en quarantaine.
 
 **Conserver la meilleure qualité** compare les versions d’un même film, même lorsque leurs noms diffèrent. L’extension privilégie la résolution à durée comparable et signale les différences de pistes. Chaque mise en quarantaine nécessite une confirmation par film. La restauration reste disponible dans le journal.
 

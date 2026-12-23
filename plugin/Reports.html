@@ -38,6 +38,8 @@
         #organizerReportsPage .org-row{padding:16px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.5}
         #organizerReportsPage .org-row b{color:var(--accent);display:block;font-size:.95em}
         #organizerReportsPage .org-row button+button{margin:6px}
+        #organizerReportsPage .org-row button.org-danger{background:#46212c;color:#ffbec7;border-color:#985066}
+        #organizerReportsPage .org-row button.org-danger:hover{background:#692536}
         #organizerReportsPage .org-film{background:#152135;border:1px solid #30405a;border-radius:13px;overflow:hidden}
         #organizerReportsPage .org-film:hover{border-color:#627999}
         #organizerReportsPage .org-film:has(input:checked){background:#113143;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -299,6 +301,7 @@
       const b = add(parent,'button',title,'raised emby-button');
       b.type = 'button';
       b.onclick = fn;
+      return b;
     }
     function count() {
       el('Best').hidden=mode!=='versions';
@@ -395,6 +398,35 @@
         }
       }
     }
+    function versionRemoval(row,j) {
+      const remove=action(row,'Supprimer définitivement',async ()=>{
+        if (busy || remove.disabled) return;
+        remove.disabled=true;
+        review.replaceChildren();
+        const status=add(review,'p','Contrôle des deux vidéos et de la fiche Jellyfin…','org-sub');
+        try {
+          const d=await request('reviewVersion',[j.id]);
+          if (d.error || d.Error || !d.token) {
+            status.textContent=d.error || d.Error || 'Contrôle impossible. Aucun fichier supprimé.';
+            remove.disabled=false;
+            return;
+          }
+          status.textContent='À conserver · '+d.keep+'\n'+d.retained;
+          const size=(d.size/1073741824).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Gio';
+          add(review,'p','À supprimer · '+d.remove+' · '+size+'\n'+d.removed,'org-warn');
+          add(review,'p','Les pistes propres à cette vidéo seront perdues. Les annexes restent en quarantaine. Cette suppression est irréversible.');
+          action(review,'Annuler',()=>{review.replaceChildren();remove.disabled=false;});
+          action(review,'Confirmer la suppression',()=>operate('discardVersion',[j.id,d.token],
+            'Supprimer définitivement '+d.remove+' ('+size+') ?\n\nConserver '+d.keep+'\n\nAucune restauration possible.')).className+=' org-danger';
+        } catch {
+          status.textContent='Contrôle indisponible. Aucun fichier supprimé.';
+          remove.disabled=false;
+        }
+      });
+      remove.className+=' org-danger';
+      const review=add(row,'div','');
+      review.setAttribute('role','status');
+    }
     function journal(jobs) {
       const states = {moving:'Interrompu ou en cours',pending:'À vérifier',verified:'Vérifié',returning:'Retour à vérifier',
         restoring:'Restauration à terminer',restored:'Restauré',isolated:'En quarantaine',
@@ -413,6 +445,7 @@
           action(row,'Annuler le lot',()=>operate('undo',[j.id],'Restaurer les chemins de ces vidéos ?\n'+j.titles.join('\n')));
         if (['isolating','isolated'].includes(j.state)) {
           action(row,'Restaurer',()=>operate('restore',[j.id],'Restaurer cette copie ?'));
+          if (j.kind==='quality' && j.state==='isolated') versionRemoval(row,j);
           if (j.kind!=='quality' && j.state==='isolated' && Date.now()/1000-j.date>=2592000)
             action(row,'Supprimer définitivement',()=>operate('purge',[j.id],'Suppression irréversible de cette vidéo en quarantaine ? Les annexes restent isolées.\n'+j.titles[0]));
         }

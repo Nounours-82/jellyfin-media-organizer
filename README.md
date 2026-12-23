@@ -106,7 +106,9 @@ Dans **Rangement → Films · comparer les versions**, choisir **Conserver la me
 
 Le comparateur privilégie la résolution quand deux fichiers du même film ont une durée comparable (écart maximal de 30 secondes), des dimensions au moins égales et un écart d’au moins 50 % en nombre de pixels. Il ne mesure pas la qualité de l’encodage. Vérifier les pistes, la compatibilité HDR et les éditions avant de confirmer. Une langue audio connue qui manquerait dans le fichier retenu bloque l’opération. Les sous-titres intégrés et pistes non identifiées peuvent différer.
 
-La vidéo retenue reste en place. Après contrôle des historiques et des coffrets, l’autre version et ses annexes vont dans `.organizer-quarantine`. **Journal → Restaurer** permet de les récupérer. Aucune purge n’est proposée pour des versions différentes. L’espace disque reste occupé. Le classement du fichier conservé est une opération distincte, après réindexation.
+La vidéo retenue reste en place. Après contrôle des historiques et des coffrets, l’autre version et ses annexes vont dans `.organizer-quarantine`. **Journal → Restaurer** permet de les récupérer tant que la vidéo reste en quarantaine. Le classement du fichier conservé est une opération distincte, après réindexation.
+
+Pour libérer de l’espace, ouvrir **Journal → Supprimer définitivement** sur la version écartée. Après la réindexation, vérifier les deux noms et les pistes, puis confirmer la suppression du fichier choisi. Le plugin contrôle à nouveau le fichier conservé, son identité TMDb, les résolutions et les durées. Si le contrôle échoue, aucune vidéo n’est supprimée. La suppression est irréversible et concerne uniquement la vidéo isolée. Les annexes restent en quarantaine. Le délai de 30 jours des doublons strictement identiques reste inchangé.
 
 ## Préparer la suppression des doublons
 
