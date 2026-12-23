@@ -1,6 +1,8 @@
-## Jellyfin Organizer 2.2.2
+## Jellyfin Organizer 2.3
 
-Le numéro de version apparaît à côté du nom de l’extension. Il est lu directement dans le module actif à chaque ouverture de la page, y compris lorsqu’une mise à jour attend un redémarrage.
+**Conserver la meilleure qualité** compare les versions d’un même film, même lorsque leurs noms diffèrent. L’extension privilégie la résolution à durée comparable et signale les différences de pistes. Chaque mise en quarantaine nécessite une confirmation par film. La restauration reste disponible dans le journal.
+
+La confirmation d’un film déjà identifié avec les mêmes références préserve son coffret.
 
 Prévisualisez les nouveaux noms de vos films et épisodes, puis rangez jusqu’à 25 vidéos à la fois avec leurs images, sous-titres et dossiers Trickplay. Le journal permet de vérifier les identités après réindexation et de revenir aux chemins précédents.
 

@@ -103,18 +103,25 @@ def episodes(show=""):
                    "&Limit=10000"+params)
 
 
-def technical(p):
+def technical(p, profile=None):
     try:
         data = json.loads(subprocess.check_output(
             ["/usr/lib/jellyfin-ffmpeg/ffprobe","-v","error","-protocol_whitelist","file",
-             "-show_entries","format=duration:stream=codec_type,width,height,codec_name:stream_tags=language",
+             "-show_entries","format=duration:stream=codec_type,width,height,codec_name,channels,color_transfer:stream_tags=language:stream_disposition=attached_pic",
              "-of","json",str(p)],timeout=15,stderr=subprocess.DEVNULL))
         streams = data["streams"]
-        video = next(s for s in streams if s["codec_type"]=="video")
+        videos=[s for s in streams if s["codec_type"]=="video" and not s.get("disposition",{}).get("attached_pic")]
+        video = next(iter(videos))
         duration = float(data["format"].get("duration",0))
         def tracks(kind):
             return ", ".join(s.get("tags",{}).get("language","?") for s in streams
                              if s["codec_type"]==kind) or "—"
+        if profile is not None and len(videos)==1 and 0<duration<86400:
+            profile.update(width=video["width"],height=video["height"],duration=duration,
+                           transfer=video.get("color_transfer","?"),
+                           audio=[(s.get("tags",{}).get("language","?"),s.get("channels",0),s.get("codec_name","?"))
+                                  for s in streams if s["codec_type"]=="audio"],
+                           subs=[s.get("tags",{}).get("language","?") for s in streams if s["codec_type"]=="subtitle"])
         return (f"{video['width']} × {video['height']} · {video['codec_name']} · "+
                 (f"{round(duration/60)} min" if duration else "Durée inconnue")+
                 " · Audio "+tracks("audio")+" · Sous-titres "+tracks("subtitle"))
@@ -185,7 +192,7 @@ def finalize(rows):
     return rows
 
 
-def film_plan(mode):
+def film_plan(mode, compare=False):
     index = b.catalog()
     saved = mappings()
     rows = []
@@ -248,7 +255,7 @@ def film_plan(mode):
         for r in rows:
             p=Path(r["source"])
             if p.resolve()==p and p.is_file():
-                r["technical"]=technical(p)
+                r["technical"]=technical(p,r.setdefault("profile",{})) if compare else technical(p)
     grouped = defaultdict(list)
     for r in rows:
         if not r["reason"]:
@@ -271,6 +278,65 @@ def film_plan(mode):
         if not row["reason"] and duplicates[row["target"].casefold()]>1:
             row["reason"]="Versions de même format, dossier ambigu"
     return finalize(rows)
+
+
+def quality_plan():
+    groups_by_film=defaultdict(list)
+    for r in film_plan("versions",compare=True):
+        tmdb=(r.get("providers") or {}).get("Tmdb")
+        groups_by_film[r["library"],tmdb or r["source"]].append(r)
+    result=[]
+    for rows in groups_by_film.values():
+        proposal=dict(label=rows[0]["label"],versions=rows,reason="")
+        result.append(proposal)
+        try:
+            require(len(rows)==2,"Comparer manuellement ce groupe de versions")
+            for r in rows:
+                require(not r["reason"],r["reason"])
+                require(not r.get("manual") and r["providers"].get("Tmdb"),"Identité à confirmer")
+                require(r.get("profile") and r["profile"]["audio"],"Durée ou pistes non vérifiables")
+            rows.sort(key=lambda r:r["profile"]["width"]*r["profile"]["height"],reverse=True)
+            keep,other=rows
+            a,c=keep["profile"],other["profile"]
+            require(keep["label"]==other["label"] and keep["item"]!=other["item"],"Fiches différentes ou liées")
+            for key in ("Imdb","Tvdb"):
+                refs={r["providers"].get(key) for r in rows if r["providers"].get(key)}
+                require(len(refs)<=1,"Références incompatibles")
+            require(abs(a["duration"]-c["duration"])<=30,"Durées différentes de plus de 30 secondes")
+            require(a["width"]>=c["width"] and a["height"]>=c["height"] and
+                    a["width"]*a["height"]>=1.5*c["width"]*c["height"],"Résolutions trop proches")
+            require(not other.get("notice") or other["notice"]=="Coffret ou liste de lecture",
+                    "Historique ou données à préserver")
+            require(not any(Path(name).suffix.lower() in (".srt",".ass",".vtt",".ssa",".sub",".idx",".nfo")
+                            for name,_ in other["files"]),"Sous-titres ou fiche externe à préserver")
+            langs=lambda p: {t[0] for t in p["audio"]}
+            require(not (langs(c)-langs(a)-{"?","und"}),"Langue audio absente de la version proposée")
+            warnings=[]
+            if a["audio"]!=c["audio"] or langs(c)&{"?","und"}:
+                warnings.append("Pistes audio différentes ou non identifiées")
+            if Counter(c["subs"])-Counter(a["subs"]) or set(c["subs"])&{"?","und"}:
+                warnings.append("Sous-titres supplémentaires ou non identifiés dans la version écartée")
+            if a["transfer"]!=c["transfer"]:
+                warnings.append("Rendu vidéo différent, vérifiez la compatibilité HDR")
+            proposal.update(id=b.identity([keep["id"],other["id"]]),warnings=warnings)
+        except RuntimeError as err:
+            proposal["reason"]=str(err)
+    return result
+
+
+def quality_choice(ids):
+    pair=next((x for x in quality_plan() if x.get("id") and [x["id"]]==ids),None)
+    require(pair,"Comparaison modifiée ou indisponible. Actualisez les versions.")
+    keep,other=pair["versions"]
+    preserved,removed=snapshot([keep,other])
+    require(set(removed["groups"])<=set(preserved["groups"]),"Le coffret ne contient pas la version conservée")
+    require(all(not useful(v) or v==preserved["users"].get(uid) for uid,v in removed["users"].items()),
+            "Historique distinct à préserver")
+    for row in (keep,other):
+        for name,signature in row["files"]:
+            require(b.stamp(Path(row["source"]).parent/name)==signature,"Fichiers modifiés")
+    return dict(other,keep=keep["source"],keepStamp=b.stamp(Path(keep["source"])),
+                label=other["label"]+" · "+Path(other["source"]).name,backup=removed)
 
 
 def season_plan(scope):

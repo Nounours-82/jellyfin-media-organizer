@@ -139,6 +139,7 @@
           </div>
           <div id="orgAvailability" role="status" hidden style="padding:14px 16px;margin:12px 0;border-radius:10px;white-space:pre-line;line-height:1.55"></div>
           <div class="org-line" id="orgControls" hidden>
+            <button type="button" class="raised" id="orgBest" hidden>Conserver la meilleure qualité</button>
             <button type="button" class="raised" is="emby-button" id="orgPick">Les 3 premiers</button>
             <button type="button" class="raised" is="emby-button" id="orgAll">Tout cocher</button>
             <button type="button" class="raised" is="emby-button" id="orgClear">Tout décocher</button>
@@ -200,7 +201,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -300,6 +301,7 @@
       b.onclick = fn;
     }
     function count() {
+      el('Best').hidden=mode!=='versions';
       el('Selected').textContent = selected.size;
       el('Clear').disabled = !selected.size;
       el('Apply').disabled = blocked || !selected.size;
@@ -365,6 +367,34 @@
       if (!list.children.length) add(list,'p','Aucun résultat pour ce filtre.');
       count();
     }
+    function compareQuality(d) {
+      const paused=d.pending || d.blockers?.length;
+      const eligible=d.pairs.filter(p=>p.id);
+      msg((d.pending?'Terminez le lot précédent dans le journal. ':d.blockers?.length?d.blockers.join(' · ')+' · ':'')+
+          eligible.length+' proposition(s) sur '+d.pairs.length+' groupes. Priorité à la résolution, à durée comparable. Vérifiez le son et les sous-titres avant de confirmer chaque film. La quarantaine est réversible et ne libère pas d’espace.');
+      action(list,'Retour aux versions',()=>operate('versions'));
+      for (const pair of [...eligible,...d.pairs.filter(p=>!p.id)]) {
+        const row=add(list,'article','','org-row');
+        add(row,'b',pair.label);
+        const lines=pair.versions.map((r,i)=>{
+          const label=pair.id?(i?'À isoler':'À conserver'):'À examiner';
+          const size=r.files.find(f=>f[0]===r.source.split('/').pop())?.[1]?.[2];
+          const heading=label+' · '+r.source.split('/').pop();
+          add(row,'p',heading).style.color=pair.id?(i?'#ffe0a2':'#74e0eb'):'inherit';
+          const sound=(r.profile?.audio||[]).map(([lang,ch,codec])=>lang+' '+codec+' '+ch+' canaux').join(', ');
+          const detail=[r.technical,sound,r.profile?.transfer,size?(size/1073741824).toFixed(2)+' Gio':''].filter(Boolean).join(' · ');
+          add(row,'div',detail,'org-sub');
+          return heading+'\n'+detail;
+        });
+        if (pair.reason) add(row,'p',pair.reason,'org-warn');
+        else {
+          for (const warning of pair.warnings) add(row,'p',warning,'org-warn');
+          if (!paused) action(row,'Confirmer la mise en quarantaine',()=>operate('prefer',[pair.id],
+            pair.label+'\n\n'+lines.join('\n\n')+'\n\n'+pair.warnings.join('\n')+
+            '\nDéplacer uniquement la version à isoler et ses annexes en quarantaine ? La version conservée reste à son emplacement.'));
+        }
+      }
+    }
     function journal(jobs) {
       const states = {moving:'Interrompu ou en cours',pending:'À vérifier',verified:'Vérifié',returning:'Retour à vérifier',
         restoring:'Restauration à terminer',restored:'Restauré',isolated:'En quarantaine',
@@ -383,7 +413,7 @@
           action(row,'Annuler le lot',()=>operate('undo',[j.id],'Restaurer les chemins de ces vidéos ?\n'+j.titles.join('\n')));
         if (['isolating','isolated'].includes(j.state)) {
           action(row,'Restaurer',()=>operate('restore',[j.id],'Restaurer cette copie ?'));
-          if (j.state==='isolated' && Date.now()/1000-j.date>=2592000)
+          if (j.kind!=='quality' && j.state==='isolated' && Date.now()/1000-j.date>=2592000)
             action(row,'Supprimer définitivement',()=>operate('purge',[j.id],'Suppression irréversible de cette vidéo en quarantaine ? Les annexes restent isolées.\n'+j.titles[0]));
         }
       }
@@ -453,7 +483,7 @@
         const token = watch;
         timer = setTimeout(()=>poll(token),200);
       }
-      section(planModes.includes(op) || op==='shows' ? 'Plan' : op==='copies' ? 'Copies' : 'Jobs');
+      section(planModes.includes(op) || op==='shows' || op==='quality' ? 'Plan' : op==='copies' ? 'Copies' : 'Jobs');
       el('Mode').disabled=el('Show').disabled=busy;
       el('ShowField').hidden=!['episodes','shows'].includes(op);
       el('IdentifyAnime').hidden=op!=='anime';
@@ -478,7 +508,9 @@
           } else msg(d.error || d.Error);
           return;
         }
-        if (op==='shows') {
+        if (op==='quality') {
+          compareQuality(d);
+        } else if (op==='shows') {
           const select=el('Show');
           select.replaceChildren();
           add(select,'option','Choisir une série').value='';
@@ -524,6 +556,7 @@
           if (op==='apply' || op==='migrate') ids.forEach(id=>selected.delete(id));
           msg(d.message + (op==='migrate'?' Ouvrez le journal pour vérifier et restaurer les données.':'') + (['apply','migrate'].includes(op) && selected.size ? ' Après vérification, préparez à nouveau le rangement pour retrouver la suite de la sélection.' : ''));
           action(list,'Consulter le journal',()=>operate('history'));
+          if (op==='prefer') action(list,'Comparer les autres films',()=>operate('quality'));
         }
       } catch {
         msg('Réponse indisponible. Consultez le journal avant de recommencer.');
@@ -544,6 +577,7 @@
       }
     }
     el('Filter').oninput = el('Blocked').onchange = draw;
+    el('Best').onclick = () => operate('quality');
     el('Pick').onclick = () => {
       selected.clear();
       visible().filter(r=>!r.reason).slice(0,3).forEach(r=>selected.add(r.id));

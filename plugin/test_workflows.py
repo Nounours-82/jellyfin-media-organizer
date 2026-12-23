@@ -137,6 +137,53 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(any(r["reason"] for r in versions))
         self.assertNotEqual(versions[0]["target"],versions[1]["target"])
 
+    def test_quality_comparison_and_rollback(self):
+        self.start(patch.object(b,"QUARANTINE",b.ROOT/".quality"))
+        rows=[]
+        for width in (1920,3840):
+            p=b.ROOT/"Films"/f"Film-{width}.mkv"
+            p.write_bytes(str(width).encode())
+            poster=p.with_name(p.stem+"-poster.jpg")
+            poster.write_bytes(b"poster")
+            rows.append(dict(source=str(p),library="Films",reason="",id=str(width),item=str(width),
+                             files=[[poster.name,b.stamp(poster)],[p.name,b.stamp(p)]],
+                             label="Film (2015)",providers={"Tmdb":"123"},
+                             profile=dict(width=width,height=width*9//16,duration=7000,transfer="?",
+                                          audio=[("fre",6,"ac3")],subs=["eng"] if width==1920 else [])))
+        self.start(patch.object(w,"film_plan",return_value=rows))
+        low,high=rows
+        data=[dict(groups={"a":"Saga"},users={"u":{}}) for _ in rows]
+        self.start(patch.object(w,"snapshot",return_value=data))
+        pair=w.quality_plan()[0]
+        self.assertEqual(pair["versions"][0],high)
+        self.assertIn("Sous-titres",pair["warnings"][0])
+        token=[pair["id"]]
+        low["profile"]["duration"]+=40
+        with self.assertRaises(RuntimeError):
+            b.handle("prefer",token)
+        low["profile"]["duration"]-=40
+        low["profile"]["audio"].append(("ita",2,"aac"))
+        self.assertNotIn("id",w.quality_plan()[0])
+        low["profile"]["audio"].pop()
+        data[1]["users"]["u"]={"Played":True}
+        with self.assertRaisesRegex(RuntimeError,"Historique"):
+            b.handle("prefer",token)
+        data[1]["users"]["u"]={}
+        data[1]["groups"]["x"]="Autre"
+        with self.assertRaisesRegex(RuntimeError,"coffret"):
+            b.handle("prefer",token)
+        del data[1]["groups"]["x"]
+        b.handle("prefer",token)
+        self.assertTrue(Path(high["source"]).exists())
+        self.assertFalse(Path(low["source"]).exists())
+        job=b.handle("history",[])["jobs"][0]
+        self.assertEqual(job["kind"],"quality")
+        with self.assertRaises(RuntimeError):
+            b.handle("purge",[job["id"]])
+        b.handle("restore",[job["id"]])
+        self.assertEqual(Path(low["source"]).read_bytes(),b"1920")
+        self.assertTrue((b.ROOT/"Films"/"Film-1920-poster.jpg").exists())
+
     def test_movie_history_and_collection(self):
         p=b.ROOT/"Films"/"Film (2008).mkv"
         p.write_bytes(b"test")

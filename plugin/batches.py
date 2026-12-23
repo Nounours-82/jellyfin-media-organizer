@@ -465,23 +465,35 @@ def copies(index):
 
 def quarantine(action, ids, jobs):
     require(not QUARANTINE.is_symlink(), "Quarantaine invalide")
-    if action == "isolate":
-        chosen = [r for r in copies(catalog()) if [r["id"]] == ids and not r["reason"]]
-        require(len(chosen) == 1, "Doublon périmé ou protégé")
-        row = chosen[0]
+    if action in ("isolate","prefer"):
+        if action=="prefer":
+            import workflows
+            require(not any(j["state"] in ("pending","moving","restoring","returning","isolating")
+                            for j in jobs),"Vérifiez ou restaurez le lot précédent")
+            idle()
+            row=workflows.quality_choice(ids)
+        else:
+            chosen = [r for r in copies(catalog()) if [r["id"]] == ids and not r["reason"]]
+            require(len(chosen) == 1, "Doublon périmé ou protégé")
+            row = chosen[0]
         src = Path(row["source"])
         job = dict(id=uuid.uuid4().hex, date=time.time(), rows=[row], state="isolating",
-                   signature=stamp(src), kind="duplicate")
+                   signature=stamp(src), kind="quality" if action=="prefer" else "duplicate")
     else:
-        job = next((j for j in jobs if [j["id"]] == ids and j.get("kind") == "duplicate"), None)
+        job = next((j for j in jobs if [j["id"]] == ids and (j.get("kind") == "duplicate"
+                    or (j.get("kind")=="quality" and action=="restore"))), None)
         require(job and job["state"] in ("isolated", "isolating"), "Copie indisponible")
         row = job["rows"][0]
         src = Path(row["source"])
     dst = QUARANTINE/job["id"]/src.name
     require(src.resolve() == src and dst.resolve() == dst, "Lien interdit")
-    if action == "isolate":
-        exact(src, row["digest"])
-        exact(row["keep"], row["digest"])
+    if action in ("isolate","prefer"):
+        if action=="isolate":
+            exact(src, row["digest"])
+            exact(row["keep"], row["digest"])
+        else:
+            keep=Path(row["keep"])
+            require(keep.resolve()==keep and stamp(keep)==row["keepStamp"],"Version conservée modifiée")
         require(not os.path.samefile(src, row["keep"]), "Même fichier")
         idle()
         dst.parent.mkdir(parents=True, mode=0o700)
@@ -516,6 +528,10 @@ def quarantine(action, ids, jobs):
     save(job)
     if action == "purge":
         return {"message": "Vidéo supprimée. Les éventuels fichiers annexes restent en quarantaine."}
+    if action=="prefer":
+        return {"message":"Version conservée : "+Path(row["keep"]).name+
+                ". Autre version en quarantaine. Restauration possible dans le journal. "+
+                refresh({"rows":[{"library":row["library"]}]})}
     return {"message": "Copie isolée ou restaurée. "+refresh({"rows":[{"library":src.relative_to(ROOT).parts[0]}]})}
 
 
@@ -544,15 +560,19 @@ def handle(action, ids):
                     issue=(conflicts or waiting or [""])[0], conflicts=len(conflicts))
     if action == "history":
         return {"jobs": [dict(id=j["id"], date=j["date"], state=j["state"],
-                              migration="snapshots" in j,
+                              migration="snapshots" in j,kind=j.get("kind"),
                               titles=[r.get("label") or Path(r.get("target", r["source"])).name for r in j["rows"]]) for j in jobs]}
     if action in ("advanced", "shows", "episodes", "anime", "lookup", "assign", "migrate",
                   "versions"):
         import workflows
         return workflows.handle(action, ids, jobs)
+    if action == "quality":
+        import workflows
+        return {"pairs":workflows.quality_plan(),"blockers":blockers(),
+                "pending":any(j["state"] in ("pending","moving","restoring","returning","isolating") for j in jobs)}
     if action == "copies":
         return {"copies": copies(catalog())}
-    if action in ("isolate", "restore", "purge"):
+    if action in ("isolate", "restore", "purge", "prefer"):
         return quarantine(action, ids, jobs)
     if action in ("plan", "apply"):
         import workflows

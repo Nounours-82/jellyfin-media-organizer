@@ -100,6 +100,14 @@ verrou sur les autres applications qui écrivent sur le NAS.
 - `apply` / `rollback` restent désactivés en ligne de commande dans le script
   d’inventaire. Utiliser les actions administrateur de l’extension.
 
+## Conserver la meilleure qualité
+
+Dans **Rangement → Films · comparer les versions**, choisir **Conserver la meilleure qualité**. Ce bouton analyse tous les groupes, indépendamment des cases cochées. Chaque proposition demande une confirmation distincte.
+
+Le comparateur privilégie la résolution quand deux fichiers du même film ont une durée comparable (écart maximal de 30 secondes), des dimensions au moins égales et un écart d’au moins 50 % en nombre de pixels. Il ne mesure pas la qualité de l’encodage. Vérifier les pistes, la compatibilité HDR et les éditions avant de confirmer. Une langue audio connue qui manquerait dans le fichier retenu bloque l’opération. Les sous-titres intégrés et pistes non identifiées peuvent différer.
+
+La vidéo retenue reste en place. Après contrôle des historiques et des coffrets, l’autre version et ses annexes vont dans `.organizer-quarantine`. **Journal → Restaurer** permet de les récupérer. Aucune purge n’est proposée pour des versions différentes. L’espace disque reste occupé. Le classement du fichier conservé est une opération distincte, après réindexation.
+
 ## Préparer la suppression des doublons
 
 Lancer **Repérer les fichiers à nettoyer**, actualiser le rapport, puis
