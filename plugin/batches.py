@@ -1,0 +1,615 @@
+"""Transactions locales. Les clients ne fournissent jamais de chemin."""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import stat
+import sys
+import time
+import uuid
+import urllib.request
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.modules.setdefault("batches", sys.modules[__name__])
+import jellyfin_organizer as org
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(str(message))
+
+
+def api(path, method="GET"):
+    client = org.JellyfinApiClient("http://127.0.0.1:8096",
+        org.load_kv_file("/etc/jellyfin/organizer/api.env")["JELLYFIN_API_KEY"],
+        auth_strategy=org.JellyfinApiClient.AUTH_AUTHORIZATION_HEADER)
+    req = client._build_request(path)
+    req.method = method
+    with urllib.request.urlopen(req, timeout=30) as res:
+        return json.loads(res.read() or b"null")
+
+ROOT = Path("/mnt/media")
+STATE = Path("/var/lib/jellyfin/organizer")
+LIBS = ("Films", "Dessin Animé", "Animé")
+LIMIT = 25
+QUERY = "?Recursive=true&IncludeItemTypes=Movie&CollapseBoxSetItems=false&Limit=10000"
+
+
+def items(path):
+    result = api(path)
+    require(len(result["Items"]) == result["TotalRecordCount"], "Résultats Jellyfin incomplets")
+    return result["Items"]
+
+
+def catalog():
+    movies = items("/Items"+QUERY+"&Fields=Path,ProviderIds,MediaSources,LockedFields")
+    users = api("/Users")
+    require(users, "Aucun compte disponible")
+    history = [{i["Id"]: i.get("UserData") for i in items("/Users/"+u["Id"]+"/Items"+QUERY)}
+               for u in users]
+    # The unscoped Jellyfin query can return empty box sets.
+    visible = {i["Id"] for i in items("/Items"+QUERY.replace("false", "true"))}
+    linked = {i["Id"] for i in movies if i["Id"] not in visible}
+    playlists = set()
+    for group in items("/Items?Recursive=true&IncludeItemTypes=Playlist,BoxSet&Limit=10000"):
+        linked.update(i["Id"] for i in items("/Users/"+users[0]["Id"]+"/Items?ParentId="+group["Id"]+
+                                             "&CollapseBoxSetItems=false&Limit=10000"))
+    for user in users:
+        prefix = "/Users/"+user["Id"]+"/Items?"
+        for playlist in items(prefix+"Recursive=true&IncludeItemTypes=Playlist&Limit=10000"):
+            playlists.update(i["Id"] for i in items(prefix+"ParentId="+playlist["Id"]+"&Limit=10000"))
+    index = {}
+    for item in movies:
+        if not item.get("Path"):
+            continue
+        key = item["Id"]
+        rows = [h.get(key) for h in history]
+        item["_playlist"] = key in playlists
+        item["_collection"] = key in linked
+        item["_multiple"] = item["Path"] in index
+        reason = ""
+        if not all(rows):
+            reason = "Comptes non vérifiables"
+        elif any(r.get(k) for r in rows for k in ("Played", "PlayCount", "IsFavorite",
+                 "LastPlayedDate", "Rating", "PlaybackPositionTicks", "Likes")):
+            reason = "Historique, note ou favori"
+        elif key in linked or key in playlists:
+            reason = "Coffret ou liste de lecture"
+        elif item.get("LockData") or item.get("LockedFields"):
+            reason = "Métadonnées verrouillées"
+        elif len(item.get("MediaSources", [])) != 1 or item["Path"] in index:
+            reason = "Sources multiples"
+        index[item["Path"]] = (item, reason)
+    return index
+
+
+def stamp(p):
+    s = p.lstat()
+    require(not p.is_symlink() and (stat.S_ISDIR(s.st_mode) if p.suffix.lower() == ".trickplay"
+            else stat.S_ISREG(s.st_mode) and s.st_nlink == 1), "Lien ou type interdit : "+p.name)
+    return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns]
+
+
+def identity(row):
+    return hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
+
+
+def build(index):
+    rows = []
+    for lib in LIBS:
+        base = ROOT/lib
+        if lib != "Films" and not os.path.lexists(base):
+            continue
+        require(base.is_dir() and not base.is_symlink(), lib)
+        paths = sorted(base.iterdir())
+        videos = [p for p in paths if p.suffix.lower() in org.VIDEO_EXTENSIONS]
+        names = {p.name.casefold() for p in paths}
+        keys = Counter(org.detect_title_year_from_filename(p.stem.casefold()) for p in videos)
+        groups = defaultdict(list)
+        for p in videos:
+            item, reason = index.get(str(p), ({}, "Film non indexé"))
+            ext = item.get("ProviderIds", {})
+            year = item.get("ProductionYear")
+            title = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "-", item.get("Name", "")).strip(" .")
+            target = base / f"{title} ({year})"
+            row = dict(source=str(p), target=str(target), library=lib, reason=reason,
+                       item=item.get("Id"), providers=ext, files=[])
+            rows.append(row)
+            groups[target.name.casefold()].append(row)
+            if keys[org.detect_title_year_from_filename(p.stem.casefold())] > 1:
+                row["reason"] = "Plusieurs versions possibles"
+            if row["reason"]:
+                continue
+            # A franchise prefix can identify a documentary instead of the feature.
+            if re.match(r"^.+?\s+-\s+(?:19|20)\d{2}\s+-\s+\S", p.stem):
+                row["reason"] = "Saga, année et sous-titre à identifier manuellement"
+                continue
+            if not (title and isinstance(year, int) and (ext.get("Tmdb") or ext.get("Imdb"))):
+                row["reason"] = "Identification incomplète"
+                continue
+            if target.name.casefold() in names or len(os.fsencode(target.name)) > 250:
+                row["reason"] = "Destination existante ou trop longue"
+                continue
+            try:
+                for f in paths:
+                    if f == p or not f.name.casefold().startswith(p.stem.casefold()):
+                        continue
+                    suffix = f.name[len(p.stem):].lower()
+                    if not suffix.startswith((".", "-")):
+                        continue
+                    require(re.fullmatch(r"\.trickplay|\.(nfo|srt|ass|ssa|sub|idx|jpg|jpeg|png|webp)|"
+                            r"-(poster|backdrop|landscape|logo)[0-9]*\.(jpg|jpeg|png|webp)|"
+                            r"(\.[\w-]+)+\.(srt|ass|ssa|sub|idx)", suffix),
+                            "Association ambiguë : "+f.name)
+                    row["files"].append([f.name, stamp(f)])
+                row["files"].append([p.name, stamp(p)])
+                require(p.stat().st_size > 0, "Vidéo vide")
+            except (OSError, RuntimeError) as exc:
+                row["reason"] = str(exc)
+        for group in groups.values():
+            if len(group) > 1:
+                for row in group:
+                    if not row["reason"]:
+                        row["reason"] = "Même destination"
+    hits = Counter((r["library"], name.casefold()) for r in rows for name, _ in r["files"])
+    for row in rows:
+        if any(hits[row["library"], n.casefold()] > 1 for n, _ in row["files"]):
+            row["reason"] = "Fichier associé à deux films"
+        row["id"] = identity(row)
+    return rows
+
+
+def blockers():
+    messages = []
+    if any(s.get("NowPlayingItem") or s.get("TranscodingInfo") for s in api("/Sessions")):
+        messages.append("Lecture ou transcodage en cours")
+    for task in api("/ScheduledTasks"):
+        if task["State"] == "Idle":
+            continue
+        name = task.get("Name") or "Tâche Jellyfin"
+        percent = task.get("CurrentProgressPercentage")
+        if isinstance(percent, (float, int)) and 0 <= percent <= 100:
+            name += " · " + format(percent, ".2f").replace(".", ",") + " %"
+        messages.append(name)
+    return messages
+
+
+class BusyError(RuntimeError):
+    def __init__(self, reasons):
+        self.reasons = reasons
+        super().__init__("Jellyfin est occupé.\n" + "\n".join(reasons) +
+                         "\nAttendez la fin de cette activité, puis réessayez. Aucun lancement automatique.")
+
+
+def idle():
+    reasons = blockers()
+    if reasons:
+        raise BusyError(reasons)
+
+
+def save(job):
+    path = STATE / ("lot-"+job["id"]+".json")
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w") as out:
+        os.fchmod(out.fileno(), 0o600)
+        json.dump(job, out, ensure_ascii=False)
+        out.flush()
+        os.fsync(out.fileno())
+    tmp.replace(path)
+    fd = os.open(STATE, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def relocate(a, b, expected):
+    require(stamp(a) == expected, "Source modifiée : "+str(a))
+    require(not os.path.lexists(b), "Destination occupée : "+str(b))
+    # NFS does not implement RENAME_NOREPLACE. Reserve the exact name first.
+    directory = a.is_dir()
+    if directory:
+        b.mkdir()
+    else:
+        b.touch(exist_ok=False)
+    reserved = b.lstat()
+    try:
+        require(os.path.samestat(reserved, b.lstat()) and stamp(a) == expected, b)
+        a.rename(b)
+    except Exception:
+        if os.path.lexists(b) and os.path.samestat(reserved, b.lstat()):
+            if directory:
+                b.rmdir()
+            elif not b.stat().st_size:
+                b.unlink()
+        raise
+
+
+def destination(row):
+    return Path(row["target"])/row.get("filename", Path(row["source"]).name)
+
+
+def steps(job):
+    for row in job["rows"]:
+        base = ROOT/row["library"]
+        dest = Path(row["target"])
+        require(row["library"] in LIBS+("Serie",) and base.resolve()==base, "Bibliothèque invalide")
+        if row.get("workflow"):
+            source = Path(row["source"])
+            require(source.is_relative_to(base) and source.parent.resolve()==source.parent, "Source invalide")
+            base = source.parent
+            if row.get("episode"):
+                require(dest.parent.parent==ROOT/"Serie" and dest.resolve()==dest, "Saison invalide")
+            else:
+                require(dest.parent==base and base==ROOT/row["library"], "Dossier invalide")
+        else:
+            require(dest.parent == base, "Dossier invalide")
+        require(dest.name not in (".", "..") and not dest.is_symlink(), "Chemin invalide")
+        for name, expected in row["files"]:
+            require(Path(name).name == name and name not in (".", ".."), "Nom invalide")
+            new = row.get("renames", {}).get(name, name)
+            require(Path(new).name == new and new not in ("", ".", ".."), "Nom cible invalide")
+            yield base/name, dest/new, expected
+
+
+def progress(phase, done=0, total=0, title="", films=0, count=0):
+    if os.getenv("ORGANIZER_PROGRESS") == "1":
+        try:
+            print("PROGRESS " + json.dumps(dict(phase=phase, done=done, total=total,
+                  title=title, films=films, count=count)), flush=True)
+        except OSError:
+            # A disconnected observer must not interrupt a filesystem transaction.
+            pass
+
+
+def restore(job):
+    progress("restore")
+    reverse = []
+    for a, b, expected in steps(job):
+        require(not b.parent.exists() or job["created"].get(str(b.parent),
+                job.get("existing", {}).get(str(b.parent))) == b.parent.stat().st_ino,
+                "Dossier remplacé : "+str(b.parent))
+        if os.path.lexists(a):
+            require(stamp(a) == expected and not os.path.lexists(b), "Conflit : "+str(a))
+        else:
+            require(stamp(b) == expected, "Fichier modifié : "+str(b))
+            reverse.append((b, a, expected))
+    for name, signature in job.get("generated", {}).items():
+        path = Path(name)
+        require(path in [destination(r).with_suffix(".nfo") for r in job["rows"]]
+                and path.parent.resolve()==path.parent, "Métadonnées hors du lot")
+        if os.path.lexists(path):
+            require(stamp(path)==signature, "Fiche locale modifiée : "+name)
+    job["state"] = "restoring"
+    save(job)
+    for n, args in enumerate(reversed(reverse), 1):
+        relocate(*args)
+        progress("restore", n, len(reverse), args[0].parent.name)
+    for name, signature in job.get("generated", {}).items():
+        path = Path(name)
+        if os.path.lexists(path):
+            require(stamp(path)==signature, "Fiche locale modifiée : "+name)
+            path.unlink()
+    for path, inode in reversed(list(job["created"].items())):
+        p = Path(path)
+        if (p.exists() and not p.is_symlink() and p.stat().st_ino == inode
+                and not any(p.iterdir())):
+            p.rmdir()
+    job["state"] = "restored"
+    save(job)
+
+
+def execute(rows, snapshots=None, metadata=None):
+    job = dict(id=uuid.uuid4().hex, date=time.time(), rows=rows, created={}, state="moving")
+    if snapshots is not None:
+        job.update(snapshots=snapshots, existing={})
+    if metadata is not None:
+        job.update(metadata=metadata, generated={})
+    for source, target, _ in steps(job):
+        require(not os.path.lexists(target), "Destination occupée : "+str(target))
+    save(job)
+    total = sum(len(row["files"]) for row in rows)
+    films = 0
+    progress("folders", count=len(rows))
+    try:
+        for row in rows:
+            folder = Path(row["target"])
+            if row.get("workflow"):
+                if str(folder) in job["created"] or str(folder) in job["existing"]:
+                    continue
+                if row.get("episode") and not folder.parent.exists():
+                    folder.parent.mkdir(mode=0o755)
+                    job["created"][str(folder.parent)] = folder.parent.stat().st_ino
+                    save(job)
+                if row.get("existing"):
+                    require(folder.is_dir() and folder.stat().st_ino==row["existing"], "Dossier changé")
+                    job["existing"][str(folder)] = row["existing"]
+                    save(job)
+                    continue
+            folder.mkdir(mode=0o755)
+            job["created"][str(folder)] = folder.stat().st_ino
+            save(job)
+        if metadata is not None:
+            import workflows
+            for row, info in zip(rows, metadata, strict=True):
+                if not info.get("nfo"):
+                    continue
+                path = destination(row).with_suffix(".nfo")
+                require(path.parent.resolve()==path.parent and path.parent.stat().st_ino==
+                        job["created"].get(str(path.parent), job.get("existing",{}).get(str(path.parent))),
+                        "Dossier remplacé")
+                with path.open("xb") as out:
+                    out.write(info["nfo"].encode("utf-8"))
+                    out.flush()
+                    os.fsync(out.fileno())
+                job["generated"][str(path)] = stamp(path)
+                save(job)
+        progress("move", 0, total, Path(rows[0]["target"]).name, 0, len(rows))
+        for n, (a, b, expected) in enumerate(steps(job), 1):
+            require(b.parent.resolve()==b.parent and b.parent.stat().st_ino==
+                    job["created"].get(str(b.parent),job.get("existing",{}).get(str(b.parent))),
+                    "Dossier remplacé")
+            relocate(a, b, expected)
+            require(stamp(b) == expected, b)
+            # build() always puts the video last, after its sidecars.
+            if a.suffix.lower() in org.VIDEO_EXTENSIONS:
+                films += 1
+            progress("move", n, total, b.parent.name, films, len(rows))
+    except Exception:
+        restore(job)
+        raise
+    job["state"] = "pending"
+    save(job)
+    return job
+
+
+def refresh(job):
+    progress("refresh")
+    try:
+        needed = {str(ROOT/r["library"]) for r in job["rows"]}
+        if any(r.get("episode") for r in job["rows"]):
+            needed.add(str(ROOT/"Serie"))
+        for lib in api("/Library/VirtualFolders"):
+            if needed.intersection(lib.get("Locations") or []):
+                api("/Items/"+lib["ItemId"]+"/Refresh?Recursive=true", "POST")
+                needed.difference_update(lib["Locations"])
+        require(not needed, "Bibliothèque manquante")
+        return "Réindexation demandée. Vérifiez le lot dans quelques minutes."
+    except Exception:
+        return "Lancez l’analyse des bibliothèques Jellyfin, puis vérifiez le lot."
+
+
+def verify(job, index):
+    total = sum(len(row["files"]) for row in job["rows"])
+    for n, (a, b, expected) in enumerate(steps(job), 1):
+        require(stamp(b) == expected and not os.path.lexists(a), b)
+        progress("check", n, total, b.parent.name)
+    waiting, conflicts = [], []
+    for n, row in enumerate(job["rows"], 1):
+        name = str(destination(row))
+        item = index.get(name, ({}, ""))[0]
+        title = Path(row["target"]).name
+        expected = {k:v for k,v in row["providers"].items() if k in ("Imdb","Tmdb") and v}
+        actual = item.get("ProviderIds") or {}
+        different = [f"{k} attendu {v}, reçu {actual[k]}" for k,v in expected.items()
+                     if actual.get(k) and actual[k] != v]
+        if different:
+            conflicts.append(title+" — "+", ".join(different))
+        elif row["source"] in index or not item or not expected or any(not actual.get(k) for k in expected):
+            waiting.append(title)
+        progress("metadata", n, len(job["rows"]), title)
+    if waiting or conflicts:
+        count = len(job["rows"])
+        message = [f"{total} éléments contrôlés sur le NAS. {count-len(waiting)-len(conflicts)}/{count} fiches confirmées."]
+        if conflicts:
+            message.append("Identifiants différents à contrôler dans Jellyfin :\n"+"\n".join(conflicts))
+        if waiting:
+            message.append(f"Réindexation ou métadonnées en attente ({len(waiting)}) : "+
+                           ", ".join(waiting)+". Réessayez « Vérifier » après l’analyse, sans déplacer à nouveau les fichiers.")
+        raise RuntimeError("\n".join(message))
+    job["state"] = "verified"
+    save(job)
+
+
+QUARANTINE = ROOT/".organizer-quarantine"
+RETENTION = 30*86400
+
+
+def exact(path, digest):
+    p = Path(path)
+    require(p.is_relative_to(ROOT) and p.resolve() == p and p.suffix.lower() in org.VIDEO_EXTENSIONS,
+            "Chemin non autorisé")
+    stamp(p)
+    require(org.video_digest(p, org.video_stamp(p.lstat())) == digest, "Contenu différent : "+p.name)
+
+
+def copies(index):
+    reports = sorted((STATE/"reports").glob("cleanup-*.json"))
+    if not reports:
+        return []
+    rows = []
+    for group in json.loads(reports[-1].read_text()).get("duplicates", []):
+        paths = sorted(group["paths"])
+        if len(paths) < 2:
+            continue
+        for source in paths:
+            p = Path(source)
+            if not p.is_file() or p.resolve() != p or not p.is_relative_to(ROOT):
+                continue
+            others = [x for x in paths if x != source and Path(x).is_file()
+                      and Path(x).is_relative_to(ROOT) and Path(x).resolve() == Path(x)]
+            if not others:
+                continue
+            reason = index.get(source, (None, "Non indexé"))[1]
+            files = []
+            if p.relative_to(ROOT).parts[0] not in LIBS:
+                reason = "Bibliothèque hors périmètre"
+            for f in sorted(p.parent.iterdir()):
+                if f == p or not f.name.casefold().startswith(p.stem.casefold()):
+                    continue
+                if not re.fullmatch(r"\.trickplay|-(poster|backdrop|landscape|logo)[0-9]*\.(jpg|jpeg|webp|png)",
+                                    f.name[len(p.stem):].lower()):
+                    reason = "Autres fichiers associés à vérifier"
+                    break
+                files.append([f.name, stamp(f)])
+            files.append([p.name, stamp(p)])
+            row = dict(source=source, keep=others[0], digest=group["sha256"],
+                       reason=reason, size=group["bytes_each"], files=files)
+            row["id"] = identity(row)
+            rows.append(row)
+    return rows
+
+
+def quarantine(action, ids, jobs):
+    require(not QUARANTINE.is_symlink(), "Quarantaine invalide")
+    if action == "isolate":
+        chosen = [r for r in copies(catalog()) if [r["id"]] == ids and not r["reason"]]
+        require(len(chosen) == 1, "Doublon périmé ou protégé")
+        row = chosen[0]
+        src = Path(row["source"])
+        job = dict(id=uuid.uuid4().hex, date=time.time(), rows=[row], state="isolating",
+                   signature=stamp(src), kind="duplicate")
+    else:
+        job = next((j for j in jobs if [j["id"]] == ids and j.get("kind") == "duplicate"), None)
+        require(job and job["state"] in ("isolated", "isolating"), "Copie indisponible")
+        row = job["rows"][0]
+        src = Path(row["source"])
+    dst = QUARANTINE/job["id"]/src.name
+    require(src.resolve() == src and dst.resolve() == dst, "Lien interdit")
+    if action == "isolate":
+        exact(src, row["digest"])
+        exact(row["keep"], row["digest"])
+        require(not os.path.samefile(src, row["keep"]), "Même fichier")
+        idle()
+        dst.parent.mkdir(parents=True, mode=0o700)
+        save(job)
+        for name, signature in row["files"]:
+            relocate(src.parent/name, dst.parent/name, signature)
+        job["state"] = "isolated"
+    else:
+        if action == "purge":
+            require(time.time()-job["date"] >= RETENTION and job["state"] == "isolated",
+                    "Délai de 30 jours non atteint")
+            exact(dst, row["digest"])
+            exact(row["keep"], row["digest"])
+            require(not os.path.samefile(dst, row["keep"]), "Même fichier")
+            idle()
+            require(stamp(dst) == job["signature"], "Copie modifiée")
+            dst.unlink()
+            job["state"] = "purged"
+        else:
+            reverse = []
+            for name, signature in row["files"]:
+                a, b = src.parent/name, dst.parent/name
+                if os.path.lexists(a):
+                    require(stamp(a) == signature and not os.path.lexists(b), "Conflit : "+name)
+                else:
+                    require(stamp(b) == signature, "Copie modifiée : "+name)
+                    reverse.append((b, a, signature))
+            idle()
+            for step in reversed(reverse):
+                relocate(*step)
+            job["state"] = "restored"
+    save(job)
+    if action == "purge":
+        return {"message": "Vidéo supprimée. Les éventuels fichiers annexes restent en quarantaine."}
+    return {"message": "Copie isolée ou restaurée. "+refresh({"rows":[{"library":src.relative_to(ROOT).parts[0]}]})}
+
+
+def handle(action, ids):
+    jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
+                  key=lambda j: -j["date"])
+    if action == "indexing":
+        import workflows
+        job = next((j for j in jobs if j["state"] in ("pending","returning") and not j.get("kind")), None)
+        if not job:
+            return {}
+        reverse = job["state"] == "returning"
+        index = workflows.lookup_index(job, reverse)
+        waiting, conflicts = [], []
+        for row in job["rows"]:
+            try:
+                workflows.resolve({"rows":[row]}, reverse, index)
+            except RuntimeError as err:
+                (waiting if str(err).startswith("En attente") else conflicts).append(str(err))
+        total = len(job["rows"])
+        available=sum(workflows.recoverable(job,r,m,index)
+                      for r,m in zip(job["rows"],job.get("metadata",[])))
+        if available and not conflicts and waiting:
+            waiting[0]=f"{available} fiche(s) récupérable(s) · Cliquez sur Vérifier dans le journal"
+        return dict(total=total, done=total-len(waiting)-len(conflicts),
+                    issue=(conflicts or waiting or [""])[0], conflicts=len(conflicts))
+    if action == "history":
+        return {"jobs": [dict(id=j["id"], date=j["date"], state=j["state"],
+                              migration="snapshots" in j,
+                              titles=[r.get("label") or Path(r.get("target", r["source"])).name for r in j["rows"]]) for j in jobs]}
+    if action in ("advanced", "shows", "episodes", "anime", "lookup", "assign", "migrate",
+                  "versions"):
+        import workflows
+        return workflows.handle(action, ids, jobs)
+    if action == "copies":
+        return {"copies": copies(catalog())}
+    if action in ("isolate", "restore", "purge"):
+        return quarantine(action, ids, jobs)
+    if action in ("plan", "apply"):
+        import workflows
+        rows = workflows.finalize(build(catalog()))
+        if action == "plan":
+            return {"rows": rows, "limit": LIMIT}
+        require(not any(j["state"] in ("pending", "moving", "restoring", "returning") for j in jobs),
+                "Vérifiez ou annulez d’abord le lot en attente.")
+        selected = [r for r in rows if r["id"] in ids and not r["reason"]]
+        require(0 < len(selected) == len(ids) <= LIMIT, "Sélection périmée ou invalide. Recalculez le plan.")
+        idle()
+        metadata = workflows.capture(selected)
+        idle()
+        job = execute(selected, metadata=metadata)
+        return {"message": f"{len(selected)} films rangés. "+refresh(job)}
+    if action in ("undo", "verify"):
+        job = next((j for j in jobs if [j["id"]] == ids and not j.get("kind")), None)
+        if job and "snapshots" in job:
+            import workflows
+            return workflows.finish(job, action)
+        require(job and job["state"] != "restored", "Lot introuvable ou déjà annulé")
+        index = catalog()
+        if action == "verify":
+            import workflows
+            if job.get("metadata") and job["state"]=="pending":
+                for a,z,s in steps(job):
+                    require(stamp(z)==s and not os.path.lexists(a),"Chemin en conflit : "+str(z))
+                workflows.recover_missing(job)
+                index = catalog()
+            verify(job, index)
+            return {"message": "Chemins, fichiers et identifiants externes vérifiés."}
+        for row in job["rows"]:
+            dest = str(destination(row))
+            if dest in index:
+                require(not index[dest][1], "Restauration bloquée : "+index[dest][1])
+        idle()
+        restore(job)
+        return {"message": "Chemins restaurés. "+refresh(job)}
+    raise ValueError("Action non reconnue")
+
+
+if __name__ == "__main__":
+    os.umask(0o022)
+    try:
+        require(ROOT.is_mount(), "Montage NAS absent")
+        with (STATE/"operation.lock").open("a") as lock:
+            if sys.argv[1] != "indexing":
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            action = sys.argv[1]
+            args = json.load(sys.stdin)
+            if action in ("apply", "migrate"):
+                idle()
+            result = handle(action, args)
+            if action in ("plan","advanced","versions","episodes","anime","indexing"):
+                result["blockers"] = blockers()
+            print(json.dumps(result))
+    except BusyError as exc:
+        print(json.dumps({"error":str(exc), "blockers":exc.reasons}))
+    except Exception as exc:
+        print(json.dumps({"error": str(exc) or "Opération interrompue, consultez le journal."}))

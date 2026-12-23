@@ -1,0 +1,665 @@
+<div id="organizerReportsPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-button,emby-select,emby-input">
+  <div data-role="content">
+    <div class="content-primary">
+      <style>
+        #organizerReportsPage .org-wrap{--muted:#a8b8ce;--line:#304057;--accent:#74e0eb;color-scheme:dark;background:radial-gradient(ellipse at 92% 0%,#1e2544 0%,transparent 40%),#0c1320;color:#f5f8ff;max-width:76rem;margin:auto;padding:clamp(14px,2.4vw,32px);border:1px solid #29354b;border-radius:20px;font-size:15px;line-height:1.45}
+        #organizerReportsPage .org-wrap *{box-sizing:border-box}
+        #organizerReportsPage [hidden]{display:none!important}
+        #organizerReportsPage .org-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        #organizerReportsPage .org-head{margin:0 0 22px}
+        #organizerReportsPage .org-symbol{display:grid;place-items:center;width:50px;height:50px;border-radius:15px;background:linear-gradient(135deg,#7954d9,#139ec1);flex:none}
+        #organizerReportsPage h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.04em;margin:0;font-weight:700}
+        #organizerReportsPage .org-sub{color:var(--muted);font-size:13px}
+        #organizerReportsPage .org-wrap button{font:inherit;font-weight:600;font-size:14px;letter-spacing:normal;line-height:1.3;text-transform:none;color:#edf4ff;background:#213047;margin:0;padding:11px 15px;border:1px solid transparent;border-radius:10px;box-shadow:none;cursor:pointer;min-height:42px}
+        #organizerReportsPage .org-wrap button:hover:not(:disabled){background:#334766}
+        #organizerReportsPage .org-wrap button:disabled{opacity:.48;cursor:default}
+        #organizerReportsPage .org-wrap button.button-submit{background:var(--accent);color:#082031}
+        #organizerReportsPage .org-wrap button.button-submit:hover:not(:disabled){background:#a3f3fb}
+        #organizerReportsPage .org-wrap :focus-visible{outline:2px solid #aebeff;outline-offset:3px}
+        #organizerReportsPage #orgActions{gap:4px;padding:4px;border-radius:13px;background:#070e19;border:1px solid #28354b}
+        #organizerReportsPage #orgActions button{flex:1;background:none;color:var(--muted);white-space:nowrap;min-width:0}
+        #organizerReportsPage #orgActions button:hover,#organizerReportsPage #orgActions button[aria-pressed=true]{color:var(--accent);background:#1b2c40}
+        #organizerReportsPage .org-card{padding:14px 18px;background:#172337;border:1px solid #263650;border-radius:13px;flex:1;min-width:0;font-size:13px;color:var(--muted)}
+        #organizerReportsPage .org-card strong{display:block;color:#fff;font-size:26px;font-variant-numeric:tabular-nums}
+        #organizerReportsPage .org-card:first-child strong{color:var(--accent)}
+        #organizerReportsPage .org-card:last-child strong{color:#c3b0ff}
+        #organizerReportsPage #orgSummary,#organizerReportsPage #orgStats{margin:18px 0}
+        #organizerReportsPage #orgMessage,#organizerReportsPage #orgNote{color:var(--muted);font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+        #organizerReportsPage .org-field{flex:1;min-width:0}
+        #organizerReportsPage .org-wrap input[type=search],#organizerReportsPage .org-wrap select{background:#101a2b;color:#f2f7ff;border:1px solid #40516a;border-radius:10px;min-height:44px;padding:10px 12px;width:100%;margin:0;box-shadow:none;font-size:16px}
+        #organizerReportsPage .org-wrap input::placeholder{color:#97a9c2}
+        #organizerReportsPage .org-wrap input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
+        #organizerReportsPage #orgFilterBar{margin:16px 0}
+        #organizerReportsPage #orgFilterBar label{display:flex;align-items:center;gap:8px;font-size:14px}
+        #organizerReportsPage #orgList{max-height:53vh;overflow:auto;scrollbar-color:#47607d transparent;padding:2px 6px 2px 2px}
+        #organizerReportsPage #orgList.org-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;align-items:start}
+        #organizerReportsPage .org-row{padding:16px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.5}
+        #organizerReportsPage .org-row b{color:var(--accent);display:block;font-size:.95em}
+        #organizerReportsPage .org-row button+button{margin:6px}
+        #organizerReportsPage .org-film{background:#152135;border:1px solid #30405a;border-radius:13px;overflow:hidden}
+        #organizerReportsPage .org-film:hover{border-color:#627999}
+        #organizerReportsPage .org-film:has(input:checked){background:#113143;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+        #organizerReportsPage .org-pick{display:flex;gap:13px;align-items:center;cursor:pointer;padding:12px}
+        #organizerReportsPage .org-pick input{margin-left:auto!important}
+        #organizerReportsPage .org-pick:has(input:disabled){cursor:default}
+        #organizerReportsPage .org-art{width:62px;height:92px;border-radius:7px;overflow:hidden;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#493e79,#145669);color:#eee;font-size:23px}
+        #organizerReportsPage .org-art img{height:92px;width:62px;object-fit:cover}
+        #organizerReportsPage .org-name{min-width:0;overflow-wrap:anywhere;display:grid;gap:5px}
+        #organizerReportsPage .org-name b{font-size:16px;line-height:1.25}
+        #organizerReportsPage .org-tag{color:var(--accent);font-size:12px;letter-spacing:.03em;font-weight:600}
+        #organizerReportsPage .org-warn{color:#ffd196;font-size:13px}
+        #organizerReportsPage .org-film details{border-top:1px solid #ffffff14;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+        #organizerReportsPage .org-film summary{cursor:pointer;padding:10px 13px}
+        #organizerReportsPage .org-film details div{white-space:pre-wrap;padding:0 13px 12px}
+        #organizerReportsPage #orgControls{margin:0 0 14px;gap:7px}
+        #organizerReportsPage #orgApply{margin-left:auto}
+        #organizerReportsPage #orgReports{padding-top:18px}
+        #organizerReportsPage #orgReports label{display:grid;gap:6px;color:var(--muted);font-size:13px}
+        #organizerReportsPage .org-state{display:inline-block;background:#273955;color:#cae1ff;padding:4px 11px;border-radius:20px;margin-right:10px;font-size:13px}
+        #organizerReportsPage .org-state.verified{color:#90efcd;background:#163e38}
+        #organizerReportsPage .org-state.pending{color:#ffe0a2;background:#543d1f}
+        #organizerReportsPage #orgProgress{padding:16px 18px;margin:16px 0;background:#152338;border:1px solid #334964;border-radius:13px}
+        #organizerReportsPage #orgPercent{margin-left:auto;color:var(--accent);font-variant-numeric:tabular-nums}
+        #organizerReportsPage #orgBar{display:block;width:100%;height:10px;border:none;border-radius:8px;overflow:hidden;background:#314059;accent-color:#74e0eb;margin:12px 0}
+        #organizerReportsPage #orgBar::-webkit-progress-bar{background:#314059}
+        #organizerReportsPage #orgBar::-webkit-progress-value{background:linear-gradient(90deg,#9680ff,#55dce4);border-radius:8px;transition:width .18s}
+        #organizerReportsPage #orgBar::-moz-progress-bar{background:linear-gradient(90deg,#9680ff,#55dce4)}
+        #organizerReportsPage #orgBar:indeterminate{appearance:none;background:linear-gradient(90deg,#314059 25%,#74e0eb 50%,#314059 75%) 0 0/250% 100%;animation:orgWait 1.6s linear infinite}
+        #organizerReportsPage #orgBar:indeterminate::-webkit-progress-bar{background:transparent}
+        #organizerReportsPage #orgDetail{overflow-wrap:anywhere}
+        @keyframes orgWait{to{background-position:-250% 0}}
+        @media(prefers-reduced-motion:reduce){#organizerReportsPage #orgBar:indeterminate{animation:none}}
+        @media(max-width:720px){
+          #organizerReportsPage #orgActions{display:grid;grid-template-columns:1fr 1fr}
+          #organizerReportsPage .org-wrap button{font-size:13px;padding:9px}
+          #organizerReportsPage .org-line{gap:7px}
+          #organizerReportsPage .org-card{padding:9px 6px;font-size:11px;overflow-wrap:anywhere}
+          #organizerReportsPage .org-card strong{font-size:21px}
+          #organizerReportsPage .org-field,#organizerReportsPage #orgApply{flex:1 0 100%}
+          #organizerReportsPage #orgControls button{flex-grow:1}
+          #organizerReportsPage .org-symbol{height:36px;width:36px;border-radius:10px}
+          #organizerReportsPage #orgList{max-height:47vh}
+        }
+      </style>
+      <div class="org-wrap">
+        <header class="org-head org-line">
+          <div class="org-symbol" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h8l3 4h11a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path fill="white" stroke="none" d="M13 13l9 5-9 5Z"/></svg></div>
+          <div><h1>Jellyfin Organizer</h1><div class="org-sub">Gestion de la médiathèque</div></div>
+        </header>
+        <nav class="org-line" id="orgActions" aria-label="Sections de Jellyfin Organizer">
+          <button type="button" id="orgPlan" aria-pressed="true">Rangement</button>
+          <button type="button" id="orgCopies">Doublons</button>
+          <button type="button" id="orgJobs">Journal</button>
+          <button type="button" id="orgShowReports">Rapports</button>
+        </nav>
+        <section id="orgWork">
+          <div id="orgModes" hidden>
+            <div class="org-line" style="margin-top:16px">
+              <label class="org-field">Bibliothèque et traitement
+                <select id="orgMode">
+                  <option value="plan">Films · rangement simple</option>
+                  <option value="advanced">Films · historiques, coffrets et identification</option>
+                  <option value="versions">Films · comparer les versions</option>
+                  <option value="shows">Séries · ranger par saison</option>
+                  <option value="anime">Animés · identifier la série</option>
+                </select>
+              </label>
+              <label class="org-field" id="orgShowField" hidden>Série
+                <select id="orgShow"></select>
+              </label>
+              <button type="button" id="orgIdentifyAnime" hidden>Choisir la série</button>
+            </div>
+            <div id="orgFinder" hidden>
+              <p id="orgSubject"></p>
+              <div class="org-line">
+                <input type="search" class="org-field" id="orgQuery" placeholder="Titre ou identifiant TMDb" maxlength="100" aria-label="Recherche TMDb">
+                <button type="button" id="orgFind">Rechercher</button>
+                <button type="button" id="orgCancelFind">Fermer</button>
+              </div>
+              <div id="orgHits" role="status" style="max-height:34vh;overflow:auto"></div>
+            </div>
+          </div>
+          <div id="orgProgress" hidden style="position:sticky;top:5em;z-index:3">
+            <div class="org-line"><strong id="orgPhase"></strong><strong id="orgPercent"></strong></div>
+            <progress id="orgBar" aria-labelledby="orgPhase" aria-describedby="orgDetail"></progress>
+            <div id="orgDetail" class="org-sub"></div>
+          </div>
+          <div class="org-line" id="orgSummary" hidden>
+            <div class="org-card"><strong id="orgReady">0</strong>Disponibles</div>
+            <div class="org-card"><strong id="orgExcluded">0</strong>Exclus</div>
+            <div class="org-card"><strong id="orgSelected">0</strong>Sélectionnés</div>
+          </div>
+          <p id="orgMessage" role="status">Préparez un lot pour examiner les destinations. Aucun déplacement sans confirmation.</p>
+          <div class="org-line" id="orgFilterBar" hidden>
+            <input id="orgFilter" class="org-field" type="search" aria-label="Filtrer les films" placeholder="Titre, bibliothèque ou motif…">
+            <label><input id="orgBlocked" type="checkbox"> Voir aussi les exclusions</label>
+            <button type="button" id="orgReplan">Actualiser</button>
+          </div>
+          <div id="orgAvailability" role="status" hidden style="padding:14px 16px;margin:12px 0;border-radius:10px;white-space:pre-line;line-height:1.55"></div>
+          <div class="org-line" id="orgControls" hidden>
+            <button type="button" class="raised" is="emby-button" id="orgPick">Les 3 premiers</button>
+            <button type="button" class="raised" is="emby-button" id="orgAll">Tout cocher</button>
+            <button type="button" class="raised" is="emby-button" id="orgClear">Tout décocher</button>
+            <button type="button" class="raised button-submit" is="emby-button" id="orgApply" disabled>Ranger</button>
+          </div>
+          <div id="orgList"></div>
+        </section>
+        <section id="orgReports" hidden>
+        <p>Rapports en lecture seule · Les dates sont affichées en heure locale.</p>
+        <div class="org-line">
+          <label class="org-field">Historique des analyses
+            <select is="emby-select" class="emby-select" id="orgHistory"></select>
+          </label>
+          <button is="emby-button" class="raised button-submit" id="orgRefresh">Actualiser</button>
+          <button is="emby-button" class="raised" id="orgSave" disabled>Télécharger le JSON</button>
+        </div>
+        <div class="org-line" id="orgStats"></div>
+        <p id="orgNote"></p>
+        <div class="org-line">
+          <label class="org-field">Filtrer les résultats
+            <input is="emby-input" class="emby-input" type="search" id="orgSearch" placeholder="Titre, chemin ou motif">
+          </label>
+          <span id="orgStatus" role="status"></span>
+        </div>
+        <div id="orgRows"></div>
+        <button is="emby-button" class="raised" id="orgMore" hidden>Afficher la suite</button>
+        </section>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function () {
+    const page = document.querySelector('#organizerReportsPage');
+    const el = key => page.querySelector('#org' + key);
+    const history = el('History'), save = el('Save'), search = el('Search');
+    let rows = [], limit = 60, seq = 0, report;
+    function add(parent, tag, text, cls) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (cls) node.className = cls;
+      parent.appendChild(node);
+      return node;
+    }
+    let plan = [], busy = false, max = 25;
+    let mode = 'plan', scope = 'none', subject = '', searchSeq = 0;
+    const planModes = ['plan','advanced','versions','anime','episodes'];
+    const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
+    const selected = new Set(), list = el('List');
+    const msg = text => { el('Message').textContent = text; };
+    const phases = {apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+      advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
+      anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
+      migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
+      refresh:'Demande de réindexation à Jellyfin',undo:'Contrôle du retour arrière',restore:'Restauration',
+      verify:'Consultation de Jellyfin',check:'Contrôle des fichiers',metadata:'Vérification des identifiants',
+      plan:'Préparation du rangement',copies:'Recherche des copies',history:'Chargement du journal',
+      isolate:'Mise en quarantaine',purge:'Vérification avant suppression'};
+    let watch = 0, timer, active = true;
+    function showProgress(p) {
+      const bar = el('Bar');
+      el('Progress').hidden = false;
+      el('Phase').textContent = phases[p.phase] || p.phase;
+      const details = [];
+      if (p.total > 0) {
+        bar.max = p.total;
+        bar.value = p.done;
+        el('Percent').textContent = Math.floor(100*p.done/p.total)+' %';
+        if (p.count) details.push(p.films+' / '+p.count+' '+unit());
+        details.push(p.done+' / '+p.total+(['metadata','snapshot','sync'].includes(p.phase) ? ' fiches' : ' éléments'));
+      } else {
+        bar.removeAttribute('value');
+        el('Percent').textContent = '';
+      }
+      if (p.title) details.push(p.title);
+      el('Detail').textContent = details.join(' · ');
+    }
+    let blocked = false;
+    function availability(reasons) {
+      if (el('Controls').hidden || !Array.isArray(reasons)) return;
+      const notice = el('Availability'), previous = blocked;
+      blocked = reasons.length > 0;
+      el('Apply').disabled = blocked || !selected.size;
+      if (blocked) {
+        notice.hidden=false;
+        notice.style.background='#49371c';
+        notice.style.color='#ffe1a3';
+        notice.textContent='Rangement indisponible pour le moment\n'+reasons.join('\n')+
+          '\nVous pouvez sélectionner vos vidéos. Le bouton Ranger sera réactivé dès que Jellyfin sera libre. Aucun déplacement automatique.';
+      } else if (previous) {
+        notice.hidden=false;
+        notice.style.background='#113d35';
+        notice.style.color='#a7f3d0';
+        notice.textContent='Jellyfin est disponible. Vérifiez votre sélection puis cliquez sur Ranger.';
+      }
+    }
+    async function indexing(token) {
+      if (!active || token!==watch || busy) return;
+      let p;
+      try { p=await request('indexing',[]); } catch { p={error:true}; }
+      if (!active || token!==watch || busy) return;
+      availability(p.blockers);
+      if (p.error || p.Error) {
+        if (blocked) el('Availability').textContent='Suivi de Jellyfin indisponible. Nouvelle tentative dans 5 secondes.';
+        el('Detail').textContent='Suivi temporairement indisponible…';
+      } else if (p.total) {
+        const ready=p.done===p.total;
+        showProgress({phase:ready?'Réindexation terminée':p.conflicts?'Identité à contrôler':'Réindexation Jellyfin',done:p.done,total:p.total});
+        el('Detail').textContent=p.done+' / '+p.total+' fiches reconnues · '+(ready?'Ouvrez le journal pour vérifier le lot.':p.issue);
+        if (ready && el('Controls').hidden) return;
+      } else {
+        el('Progress').hidden=true;
+        if (el('Controls').hidden) return;
+      }
+      timer=setTimeout(()=>indexing(token),5000);
+    }
+    function stopWatch() {
+      ++watch;
+      clearTimeout(timer);
+    }
+    async function poll(token, resume=false, joined=false) {
+      if (!active || token!==watch) return;
+      let p;
+      try { p = await ApiClient.getJSON(ApiClient.getUrl('Organizer/Reports/progress')); }
+      catch {
+        if (token!==watch) return;
+        if (resume) return operate('plan');
+        el('Detail').textContent = 'Suivi temporairement indisponible…';
+      }
+      if (!active || token!==watch) return;
+      if (p && p.phase) {
+        showProgress(p);
+        if (resume) {
+          joined = true;
+          section('Jobs');
+          list.replaceChildren();
+          el('Summary').hidden = el('FilterBar').hidden = el('Controls').hidden = true;
+          msg('Opération en cours sur le serveur.');
+        }
+      } else if (p && resume) {
+        return operate(joined ? 'history' : 'plan');
+      }
+      timer = setTimeout(()=>poll(token,resume,joined),350);
+    }
+    function action(parent, title, fn) {
+      const b = add(parent,'button',title,'raised emby-button');
+      b.type = 'button';
+      b.onclick = fn;
+    }
+    function count() {
+      el('Selected').textContent = selected.size;
+      el('Clear').disabled = !selected.size;
+      el('Apply').disabled = blocked || !selected.size;
+      el('All').disabled = !visible().some(r=>!r.reason && !selected.has(r.id));
+      el('Apply').textContent = selected.size > max
+        ? 'Ranger les '+max+' premiers sur '+selected.size
+        : 'Ranger la sélection ('+selected.size+'/'+max+')';
+    }
+    function visible() {
+      const q = el('Filter').value.toLowerCase().trim();
+      return plan.filter(r => (!r.reason || el('Blocked').checked) &&
+        [r.source,r.target,r.reason,r.label,r.notice,r.technical].join(' ').toLowerCase().includes(q));
+    }
+    function draw() {
+      list.replaceChildren();
+      list.className = 'org-grid';
+      for (const r of visible()) {
+        const row = add(list,'article','','org-film');
+        const label = add(row,'label','','org-pick');
+        const title = r.label || (r.item && r.target && !r.target.endsWith('/ (None)') ? r.target : r.source).split('/').pop();
+        const art = add(label,'span','','org-art');
+        const fallback = title.slice(0,1).toUpperCase();
+        const posterId = r.episode ? r.art : r.item;
+        if (posterId && /^[a-f0-9-]{32,36}$/i.test(posterId)) {
+          const poster = add(art,'img','');
+          poster.alt = '';
+          poster.loading = 'lazy';
+          poster.decoding = 'async';
+          poster.onerror = () => { art.textContent = fallback; };
+          poster.src = ApiClient.getUrl('Items/'+posterId+'/Images/Primary',{maxWidth:160,quality:84});
+        } else art.textContent = fallback;
+        const detail = add(label,'span','','org-name');
+        add(detail,'span',r.library || 'Films','org-tag');
+        add(detail,'b',title.replace(/ \(\d{4}\)$/,''));
+        const year = title.match(/\((\d{4})\)$/);
+        const bytes = r.files.find(f=>f[0]===r.source.split('/').pop())?.[1]?.[2];
+        const info = [year?.[1],r.source.split('.').pop().toUpperCase(),
+          bytes ? (bytes/1073741824).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Gio' : ''];
+        add(detail,'span',info.filter(Boolean).join(' · '),'org-sub');
+        if (r.reason) add(detail,'span',r.reason,'org-warn');
+        else if (r.notice) add(detail,'span',r.notice+' · sauvegarde prévue','org-tag');
+        if (r.technical) add(detail,'span',r.technical,'org-sub');
+        if (r.manual) add(detail,'span','Choix TMDb enregistré','org-tag');
+        if (r.technical || r.key) add(row,'div',r.source.split('/').pop(),'org-sub').style.cssText='padding:0 12px 10px;overflow-wrap:anywhere';
+        if (r.key) action(row,'Identifier',()=>identify(r.key,r.source));
+        const check = add(label,'input','');
+        check.type = 'checkbox';
+        check.disabled = !!r.reason;
+        check.checked = selected.has(r.id);
+        check.onchange = () => {
+          if (!check.checked) selected.delete(r.id);
+          else selected.add(r.id);
+          count();
+        };
+        const files = add(row,'details','');
+        add(files,'summary',r.reason ? 'Voir le chemin' : r.files.length+' éléments · Voir les chemins');
+        add(files,'div',r.source);
+        if (!r.reason) {
+          add(files,'div','→ '+r.target+(r.filename?'/'+r.filename:''));
+          add(files,'div',r.files.map(f => f[0]).join('\n'));
+        }
+      }
+      if (!list.children.length) add(list,'p','Aucun résultat pour ce filtre.');
+      count();
+    }
+    function journal(jobs) {
+      const states = {moving:'Interrompu ou en cours',pending:'À vérifier',verified:'Vérifié',returning:'Retour à vérifier',
+        restoring:'Restauration à terminer',restored:'Restauré',isolated:'En quarantaine',
+        isolating:'Isolement à vérifier',purged:'Supprimé'};
+      for (const j of jobs) {
+        const row = add(list,'div','','org-row');
+        add(row,'span',states[j.state]||j.state,'org-state '+j.state);
+        add(row,'span',new Date(j.date*1000).toLocaleString('fr-FR'),'org-sub');
+        add(row,'p',j.titles.join(' · '));
+        if (['pending','verified','returning'].includes(j.state)) {
+          const sync = j.migration && j.state!=='verified';
+          action(row,sync?'Vérifier et restaurer les données':'Vérifier',()=>operate('verify',[j.id],
+            sync?'Vérifier les identités, puis restaurer les historiques et les coffrets sauvegardés si nécessaire ?':''));
+        }
+        if (['moving','pending','verified','restoring'].includes(j.state))
+          action(row,'Annuler le lot',()=>operate('undo',[j.id],'Restaurer les chemins de ces vidéos ?\n'+j.titles.join('\n')));
+        if (['isolating','isolated'].includes(j.state)) {
+          action(row,'Restaurer',()=>operate('restore',[j.id],'Restaurer cette copie ?'));
+          if (j.state==='isolated' && Date.now()/1000-j.date>=2592000)
+            action(row,'Supprimer définitivement',()=>operate('purge',[j.id],'Suppression irréversible de cette vidéo en quarantaine ? Les annexes restent isolées.\n'+j.titles[0]));
+        }
+      }
+    }
+    function section(key) {
+      for (const tab of ['Plan','Jobs','Copies','ShowReports'])
+        el(tab).setAttribute('aria-pressed',String(tab===key));
+      el('Reports').hidden = key!=='ShowReports';
+      el('Work').hidden = key==='ShowReports';
+      el('Modes').hidden = key!=='Plan';
+      el('Finder').hidden=true;
+      ++searchSeq;
+    }
+    async function request(op,ids) {
+      const reply = await ApiClient.ajax({type:'POST',url:ApiClient.getUrl('Organizer/Reports/operation/'+op),
+        contentType:'application/json',dataType:'json',data:JSON.stringify(ids)});
+      return typeof reply==='string' ? JSON.parse(reply) : reply;
+    }
+    function identify(key,target) {
+      subject=key;
+      ++searchSeq;
+      el('Finder').hidden=false;
+      el('Subject').textContent=target;
+      el('Hits').replaceChildren();
+      el('Query').value='';
+      el('Query').focus();
+    }
+    el('IdentifyAnime').onclick=()=>identify('anime','Choisir la série des épisodes SxxExx. Le film isolé reste séparé.');
+    el('CancelFind').onclick=()=>{ ++searchSeq; el('Finder').hidden=true; };
+    el('Find').onclick=async()=>{
+      const text=el('Query').value.trim(), key=subject, id=++searchSeq;
+      if (!text || busy) return;
+      const hits=el('Hits');
+      hits.textContent='Recherche…';
+      try {
+        const d=await request('lookup',[key==='anime'?'Series':'Movie',text]);
+        if (id!==searchSeq) return;
+        hits.textContent=d.error || d.Error || (d.hits?.length?'':'Aucune fiche trouvée.');
+        for (const h of d.hits || []) {
+          const card=add(hits,'div','','org-row');
+          const title=h.name+' ('+(h.year || '?')+') · TMDb '+h.providers.Tmdb;
+          add(card,'b',title);
+          add(card,'p',h.overview);
+          action(card,'Retenir cette fiche',async()=>{
+            if (id!==searchSeq || !window.confirm('Enregistrer cette identification pour le plan ?\n'+title)) return;
+            ++searchSeq;
+            hits.textContent='Enregistrement…';
+            try {
+              const saved=await request('assign',[key,String(h.providers.Tmdb)]);
+              if (!saved.message) { hits.textContent=saved.error || saved.Error || 'Identification impossible.'; return; }
+              if (subject===key && !el('Finder').hidden) await reload();
+            } catch { hits.textContent='Échec de l’enregistrement.'; }
+          });
+        }
+      } catch { if (id===searchSeq) hits.textContent='Recherche indisponible.'; }
+    };
+    async function operate(op,ids=[],question='') {
+      if (busy || (question && !window.confirm(question))) return;
+      busy = true;
+      stopWatch();
+      el('Availability').hidden=true;
+      blocked=false;
+      const tracked = ['apply','migrate','undo','verify'].includes(op);
+      showProgress({phase:op});
+      if (tracked) {
+        el('Progress').scrollIntoView?.({block:'center'});
+        const token = watch;
+        timer = setTimeout(()=>poll(token),200);
+      }
+      section(planModes.includes(op) || op==='shows' ? 'Plan' : op==='copies' ? 'Copies' : 'Jobs');
+      el('Mode').disabled=el('Show').disabled=busy;
+      el('ShowField').hidden=!['episodes','shows'].includes(op);
+      el('IdentifyAnime').hidden=op!=='anime';
+      el('Summary').hidden = true;
+      list.className = '';
+      el('Actions').querySelectorAll('button').forEach(b=>b.disabled=true);
+      el('FilterBar').hidden = el('Controls').hidden = true;
+      list.replaceChildren();
+      msg(op==='plan' ? 'Vérification des films et des destinations…' : '');
+      let success = false;
+      try {
+        const d = await request(op,ids);
+        if (d.error || d.Error) {
+          if (d.blockers?.length && ['apply','migrate'].includes(op)) {
+            section('Plan');
+            el('ShowField').hidden=mode!=='episodes';
+            el('IdentifyAnime').hidden=mode!=='anime';
+            el('Summary').hidden=el('FilterBar').hidden=el('Controls').hidden=false;
+            draw();
+            availability(d.blockers);
+            msg('Le lot n’a pas démarré. Votre sélection est conservée.');
+          } else msg(d.error || d.Error);
+          return;
+        }
+        if (op==='shows') {
+          const select=el('Show');
+          select.replaceChildren();
+          add(select,'option','Choisir une série').value='';
+          for (const s of d.shows) add(select,'option',s.name).value=s.id;
+          msg(d.shows.length+' séries. Choisissez une série pour consulter ses saisons et ses épisodes.');
+        } else if (planModes.includes(op)) {
+          mode=op;
+          scope=op==='episodes' ? ids[0] : 'none';
+          el('Mode').value=op==='episodes'?'shows':op;
+          plan = d.rows;
+          max = d.limit;
+          const eligible = new Set(plan.filter(r=>!r.reason).map(r=>r.id));
+          for (const id of selected) if (!eligible.has(id)) selected.delete(id);
+          const n = plan.filter(r=>!r.reason).length;
+          el('Summary').hidden = false;
+          el('Ready').textContent = n;
+          el('Excluded').textContent = plan.length-n;
+          const note = {advanced:'Historiques et coffrets sauvegardés avant le déplacement. Identifiez les titres ambigus avant de les sélectionner.',
+            versions:'Chaque version reste distincte. Aucune suppression. Comparez les pistes et les chemins.',
+            anime:d.mapping?'Série choisie · '+d.mapping.name+' ('+d.mapping.year+'). Les profils doivent être accessibles avant tout déplacement.':'Choisissez une série pour préparer les saisons. Aucun titre attribué automatiquement.',
+            episodes:'Les épisodes déjà rangés sont exclus. Incluez les exclusions pour les voir.'};
+          msg((note[op] || 'Jellyfin peut changer les identifiants après déplacement.')+' Lots de '+max+' '+unit()+' maximum. Le filtre conserve les titres cochés.');
+          el('FilterBar').hidden = el('Controls').hidden = false;
+          el('Filter').value = '';
+          el('Blocked').checked = !n || ['advanced','versions','anime'].includes(op);
+          draw();
+          availability(d.blockers);
+        } else if (op==='history') {
+          msg(d.jobs.some(j=>j.state==='pending') ? 'Après réindexation, vérifiez le dernier lot avant de continuer.' : d.jobs.length ? 'Historique des opérations et restaurations' : 'Aucun lot enregistré.');
+          journal(d.jobs);
+        } else if (op==='copies') {
+          msg('Dernier nettoyage · '+d.copies.length+' copies examinées. Choisissez uniquement la copie à isoler. Purge manuelle après 30 jours.');
+          for (const r of d.copies) {
+            const row = add(list,'div','','org-row');
+            add(row,'b','À isoler · '+r.source);
+            add(row,'p','Conserver · '+r.keep);
+            add(row,'p',r.files.length+' éléments à isoler · '+r.files.map(f=>f[0]).join(', '));
+            if (r.reason) add(row,'span',r.reason);
+            else action(row,'Mettre en quarantaine',()=>operate('isolate',[r.id],'Isoler '+r.source+' ?\nConserver '+r.keep));
+          }
+        } else {
+          success = true;
+          if (op==='apply' || op==='migrate') ids.forEach(id=>selected.delete(id));
+          msg(d.message + (op==='migrate'?' Ouvrez le journal pour vérifier et restaurer les données.':'') + (['apply','migrate'].includes(op) && selected.size ? ' Après vérification, préparez à nouveau le rangement pour retrouver la suite de la sélection.' : ''));
+          action(list,'Consulter le journal',()=>operate('history'));
+        }
+      } catch {
+        msg('Réponse indisponible. Consultez le journal avant de recommencer.');
+      } finally {
+        stopWatch();
+        if (tracked && success) {
+          const label = {apply:'Déplacements terminés',migrate:'Déplacements terminés',undo:'Chemins restaurés',verify:'Lot vérifié'}[op];
+          showProgress({phase:label,done:1,total:1});
+          el('Detail').textContent = op==='apply' ? ids.length+' film(s) rangé(s) · Réindexation à vérifier dans le journal' : '';
+        } else el('Progress').hidden = true;
+        busy = false;
+        el('Mode').disabled=el('Show').disabled=false;
+        el('Actions').querySelectorAll('button').forEach(b=>b.disabled=false);
+        if (active && !(op==='verify' && success)) {
+          const token=watch;
+          timer=setTimeout(()=>indexing(token),500);
+        }
+      }
+    }
+    el('Filter').oninput = el('Blocked').onchange = draw;
+    el('Pick').onclick = () => {
+      selected.clear();
+      visible().filter(r=>!r.reason).slice(0,3).forEach(r=>selected.add(r.id));
+      draw();
+    };
+    el('All').onclick = () => {
+      visible().filter(r=>!r.reason).forEach(r=>selected.add(r.id));
+      draw();
+    };
+    el('Clear').onclick = () => { selected.clear(); draw(); };
+    function reload() { return operate(mode,mode==='episodes'?[scope]:[]); }
+    el('Plan').onclick = el('Replan').onclick = reload;
+    el('Mode').onchange=()=>{selected.clear(); return operate(el('Mode').value);};
+    el('Show').onchange=()=>{selected.clear(); return el('Show').value ? operate('episodes',[el('Show').value]) : operate('shows');};
+    el('ShowReports').onclick = () => { if (!busy) { section('ShowReports'); load(true); } };
+    el('Jobs').onclick = () => operate('history');
+    el('Copies').onclick = () => operate('copies');
+    el('Apply').onclick = () => {
+      if (blocked) return;
+      const choices = plan.filter(r=>selected.has(r.id) && !r.reason).slice(0,max);
+      const extra=mode!=='plan';
+      if (choices.length) return operate(extra?'migrate':'apply',[...(extra?[mode,scope]:[]),...choices.map(r=>r.id)],
+        (extra?'Sauvegarder les fiches, historiques et coffrets, puis ranger ':'Sauvegarder les fiches et ranger ')+choices.length+' '+unit()+' sur '+selected.size+' et réindexer ? Les annexes suivent le nouveau nom.\n'+choices.map(r=>r.source.split('/').pop()+' → '+r.target+(r.filename?'/'+r.filename:'')).join('\n'));
+    };
+    function label(name) {
+      const kind = name.slice(0,-22);
+      const stamp = name.slice(-21,-5);
+      const date = new Date(stamp.replace(/^(....)(..)(..)T(..)(..)(..)Z$/, '$1-$2-$3T$4:$5:$6Z'));
+      return ({'scan':'Inventaire et API','api-check':'Diagnostic API','dry-run':'Simulation','cleanup':'Nettoyage'}[kind] || kind)
+        + ' · ' + date.toLocaleString('fr-FR');
+    }
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const matches = rows.filter(row => row.join(' ').toLowerCase().includes(q));
+      el('Rows').replaceChildren();
+      for (const [title, body] of matches.slice(0,limit)) {
+        const row = add(el('Rows'),'div','','org-row');
+        add(row,'b',title);
+        add(row,'div',body);
+      }
+      el('Status').textContent = Math.min(limit,matches.length) + ' sur ' + matches.length;
+      el('More').hidden = limit >= matches.length;
+    }
+    function display(d) {
+      const stats = el('Stats');
+      function stat(name, value) {
+        const card = add(stats,'div','','org-card');
+        add(card,'strong',value.toLocaleString('fr-FR'));
+        add(card,'span',name);
+      }
+      for (const msg of d.errors || []) rows.push(['Erreur',msg]);
+      for (const msg of d.warnings || []) rows.push(['Avertissement',msg]);
+      if (d.review) {
+        stat('À examiner',d.review.length);
+        stat('Erreurs',d.errors.length);
+        el('Note').textContent = 'Vérifier les associations et les téléchargements actifs. Aucun fichier supprimé.';
+        for (const r of d.review) rows.push([r.reason,r.path]);
+      } else if (d.moves) {
+        stat('Déplacements proposés',d.moves.length);
+        stat('Collisions',d.collisions.length);
+        stat('Groupes sans vidéo',d.orphans.length);
+        el('Note').textContent = 'Simulation uniquement. Aucun fichier déplacé.';
+        for (const r of d.collisions) rows.push(['Collision · '+r.library,r.source+' → '+r.destination]);
+        for (const r of d.orphans) rows.push(['Sans vidéo · '+r.library,r.files.join('\n')]);
+        for (const r of d.moves) rows.push([r.library,r.source+'\n→ '+r.destination]);
+      } else {
+        const libs = Object.entries(d.libraries);
+        stat('Bibliothèques',libs.length);
+        stat('Vidéos à la racine',libs.reduce((n,p) => n+p[1].counts.root_video_count,0));
+        stat('Éléments API',d.jellyfin.items_summary.total_items ?? '—');
+        el('Note').textContent = 'Authentification API · '+(d.jellyfin.api_auth_strategy || 'non confirmée');
+        for (const [name,lib] of libs) {
+          for (const err of lib.errors) rows.push(['Erreur · '+name,err]);
+          rows.push([name,lib.path+' · '+lib.root_dirs.length+' dossiers · '+lib.root_files.length+' fichiers']);
+        }
+        for (const [name,lib] of libs)
+          for (const f of lib.root_files) rows.push([name,f.name]);
+      }
+      render();
+    }
+    async function load(refresh) {
+      const id = ++seq;
+      save.disabled = true;
+      report = null;
+      rows = [];
+      limit = 60;
+      search.value = '';
+      el('More').hidden = true;
+      for (const key of ['Stats','Rows','Note']) el(key).replaceChildren();
+      el('Status').textContent = 'Chargement…';
+      try {
+        const url = 'Organizer/Reports';
+        if (refresh) {
+          const names = await ApiClient.getJSON(ApiClient.getUrl(url));
+          if (id !== seq) return;
+          history.replaceChildren();
+          for (const name of names) history.add(new Option(label(name),name));
+        }
+        if (!history.value) {
+          el('Status').textContent = 'Aucun rapport disponible.';
+          return;
+        }
+        const d = await ApiClient.getJSON(ApiClient.getUrl(url+'/'+encodeURIComponent(history.value)));
+        if (id !== seq) return;
+        display(d);
+        report = d;
+        save.disabled = false;
+      } catch {
+        if (id === seq) el('Status').textContent = 'Lecture impossible. Vérifiez vos droits administrateur et actualisez.';
+      }
+    }
+    save.onclick = function () {
+      if (!report) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+      link.download = history.value;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href),30000);
+    };
+    history.onchange = () => load(false);
+    el('Refresh').onclick = () => load(true);
+    search.oninput = () => { if (report) { limit = 60; render(); } };
+    el('More').onclick = () => { limit += 60; render(); };
+    page.addEventListener('pageshow',() => {
+      active = true;
+      stopWatch();
+      poll(watch,!busy);
+    });
+    page.addEventListener('pagehide',() => { active=false; stopWatch(); ++seq; report = null; rows = []; });
+  })();
+  </script>
+</div>

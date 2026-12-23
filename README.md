@@ -1,15 +1,159 @@
-# Jellyfin Organizer (safe-first)
+# Jellyfin Organizer
 
-Ce script est conçu pour inventorier et préparer un plan de rangement sans modifier les médias.
+Organisez vos films et séries depuis le tableau de bord Jellyfin. Comparez les chemins avant et après rangement, sélectionnez jusqu’à 25 vidéos par lot et suivez leur réindexation. L’extension peut renommer les annexes, conserver les fiches NFO, retrouver les historiques et isoler les doublons après confirmation.
+
+**Adresse du dépôt à copier dans Jellyfin**
+
+```text
+https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/main/manifest.json
+```
+
+[Dernière version](https://github.com/Nounours-82/jellyfin-media-organizer/releases/latest) · [Signaler un problème](https://github.com/Nounours-82/jellyfin-media-organizer/issues)
+
+## Installation
+
+Le paquet 2.2 cible **Jellyfin 12.4.0 sous Linux**. Il inclut la DLL et les scripts. Les chemins ci-dessous sont fixes. Vérifiez la compatibilité de votre installation avant d’ajouter le dépôt.
+
+- Jellyfin doit répondre sur `http://127.0.0.1:8096` depuis son propre environnement.
+- Python 3.10 ou supérieur doit être disponible sous `/usr/bin/python3`. La comparaison des versions utilise `/usr/lib/jellyfin-ffmpeg/ffprobe`.
+- Monter les médias sur `/mnt/media`. Le dossier `Films` est requis. Les dossiers facultatifs sont `Serie`, `Animé`, `Dessin Animé` et `Trailers`. Utiliser les mêmes chemins dans les bibliothèques Jellyfin. Le compte du service doit pouvoir lire les médias et écrire dans les dossiers à ranger.
+- En conteneur, ces chemins doivent exister dans le conteneur. Conserver la configuration et les journaux sur des volumes persistants.
+
+### Préparer le serveur
+
+Créer une clé API dédiée dans le tableau de bord Jellyfin. Adapter le compte et le groupe si le service ne s’exécute pas sous `jellyfin`. Sur une installation Linux classique, préparer les dossiers avec les commandes suivantes.
+
+```bash
+sudo install -d -o jellyfin -g jellyfin -m 0700 /var/lib/jellyfin/organizer /var/lib/jellyfin/organizer/reports
+sudo install -d -o root -g jellyfin -m 0750 /etc/jellyfin/organizer
+sudoedit /etc/jellyfin/organizer/api.env
+sudo chown root:jellyfin /etc/jellyfin/organizer/api.env
+sudo chmod 0640 /etc/jellyfin/organizer/api.env
+```
+
+Le fichier `api.env` doit contenir une ligne `JELLYFIN_API_KEY=VOTRE_CLE`. Garder cette clé privée. Les extensions exécutées sous le compte Jellyfin peuvent la lire. Ne jamais joindre ce fichier ou les journaux privés à un ticket public.
+
+### Ajouter le dépôt
+
+1. Dans le tableau de bord, ouvrir **Extensions → Dépôts**, puis ajouter un dépôt nommé **Jellyfin Organizer** avec l’adresse ci-dessus.
+2. Dans **Catalogue**, rechercher **Jellyfin Organizer**, choisir **Installer** et redémarrer Jellyfin hors lecture et analyse.
+3. Dans **Tâches planifiées → Jellyfin Organizer**, lancer **Vérifier l’API Jellyfin**, puis **Simuler le rangement**. Contrôler les rapports avant de déplacer des fichiers.
+
+Depuis une version 2.1 installée manuellement, conserver le dossier d’état et le fichier de configuration. Terminer tout lot en attente avant la mise à jour. La version 2.2 utilise les scripts fournis dans le ZIP.
+
+## Ranger depuis l’extension
+
+1. Vérifier la sauvegarde de la base et des médias. Suspendre les imports et
+   les modifications externes du NAS. Éviter les lectures et tâches planifiées.
+2. Ouvrir **Jellyfin Organizer → Rangement**. La page affiche automatiquement
+   les affiches et les destinations proposées. Déplier **Voir les chemins**
+   pour examiner les fichiers. Utiliser **Actualiser** pour recalculer le plan. Ce plan
+   interroge le serveur en direct. Le rapport historique de simulation ne
+   suffit pas à autoriser un déplacement.
+3. **Tout cocher** ajoute les titres visibles et autorisés. **Tout décocher**
+   efface la sélection entière. Vérifier chaque chemin et déplier les fichiers associés. Filtrer par titre
+   ou bibliothèque. **Voir aussi les exclusions** indique le motif des refus.
+   La sélection reste active même si le filtre masque certains titres.
+4. Au-delà de 25 titres, seuls les 25 premiers sont proposés à la confirmation.
+   Après vérification, préparer de nouveau le rangement dans la même page pour
+   retrouver les titres restants encore éligibles. Cliquer sur le bouton de rangement et relire
+   la liste avant de confirmer. Le serveur recalcule le plan. Il crée un
+   dossier par titre et année ou par saison et applique les noms affichés.
+   Si une tâche ou une lecture est en cours, un bandeau indique le motif et
+   la progression disponible. La sélection est conservée. Le lancement reste manuel.
+5. La barre suit les éléments déplacés, chaque dossier Trickplay comptant
+   pour un élément. Elle indique aussi le titre et le nombre de films terminés.
+   Revenir sur la page pendant le traitement permet de retrouver le suivi.
+   À 100 % des déplacements, attendre la réindexation. Dans **Journal**, cliquer sur
+   **Vérifier** pour comparer les chemins, les attributs des fichiers et les
+   identifiants IMDb/TMDb avant de lancer un autre lot. En cas de délai, ne
+   pas réappliquer le lot. Contrôler le journal et réessayer la vérification.
+6. **Annuler le lot** rétablit les chemins et demande une réindexation. Si
+   un fichier a changé, si le chemin est occupé ou si de nouvelles données
+   utilisateur sont détectées, examiner le conflit avant toute intervention.
+   Un retour arrière ne reconstitue pas les anciens identifiants Jellyfin.
+
+Le mode films classique examine les vidéos à la racine de Films, Dessin Animé et
+Animé. Utiliser les modes avancés pour les coffrets, les historiques et le
+classement par saison. Les listes de lecture et les profils non vérifiables
+peuvent empêcher le déplacement. Les journaux privés sont dans
+`/var/lib/jellyfin/organizer/lot-*.json`. Après une interruption, consulter
+le journal et annuler le lot incomplet au lieu de recommencer. Ne pas modifier
+les journaux. La réservation des destinations sur NFS ne remplace pas un
+verrou sur les autres applications qui écrivent sur le NAS.
 
 ## Modes
+
+- `cleanup` produit un inventaire Markdown et JSON en lecture seule. La commande
+  `python3 jellyfin_organizer.py cleanup` recherche récursivement les caches,
+  téléchargements partiels et dossiers Trickplay sans vidéo homonyme. Les
+  illustrations sont contrôlées uniquement à la racine de Films, Animé et
+  Dessin Animé. Les répertoires cachés, système et le contenu des dossiers
+  Trickplay sont ignorés. Vérifier chaque association et les téléchargements
+  actifs avant toute intervention. Aucune suppression automatique.
 
 - `scan` : inventaire fichiers + API Jellyfin si clé fournie.
 - `dry-run` : inventaire + plan théorique de déplacements (lecture seule).
 - `api-check` : diagnostic API Jellyfin (lecture seule), avec fallback automatique sur plusieurs méthodes d'authentification.
-- `apply` / `rollback` : volontairement désactivés dans cette première version.
+- `apply` / `rollback` restent désactivés en ligne de commande dans le script
+  d’inventaire. Utiliser les actions administrateur de l’extension.
 
-## Installation NAS
+## Préparer la suppression des doublons
+
+Lancer **Repérer les fichiers à nettoyer**, actualiser le rapport, puis
+filtrer sur « Doublons SHA-256 » ou « Versions possibles ». Le contrôle
+regroupe par taille les vidéos non vides des bibliothèques configurées et
+compare les empreintes complètes des fichiers de même taille. Les liens
+symboliques et les fichiers ayant plusieurs liens physiques sont exclus.
+Les chemins regroupés dans une ligne ne sont pas classés par préférence.
+Le champ JSON `potential_bytes` suppose qu’une copie par groupe est conservée.
+Les versions possibles sont recherchées à la racine de Films, Animé et
+Dessin Animé à partir du titre et de l’année déduits des noms.
+
+Avant tout retrait, identifier le chemin utilisé par Jellyfin, vérifier les
+comptes, listes, sous-titres et illustrations, puis choisir explicitement
+la copie à conserver. Pour des versions différentes, comparer aussi les
+langues, la durée, la compatibilité et le montage. Les versions différentes
+ne sont pas proposées à la suppression.
+
+Dans **Doublons**, choisir le chemin à isoler et contrôler celui
+à conserver. Le serveur vérifie les empreintes des deux copies et déplace la
+vidéo choisie avec ses illustrations et vignettes reconnues dans
+`/mnt/media/.organizer-quarantine`. Les autres fichiers associés bloquent
+l’opération. Utiliser **Journal → Restaurer** si nécessaire.
+Après 30 jours, une confirmation explicite permet de supprimer la vidéo
+isolée après une nouvelle comparaison avec la copie conservée. Les annexes
+restent en quarantaine. Il n’y a pas de purge automatique.
+
+## Lancement depuis Jellyfin
+
+Avec un compte administrateur, ouvrir **Extensions → Jellyfin Organizer**
+ou le raccourci **Jellyfin Organizer** pour consulter les rapports du serveur.
+Choisir un rapport dans l’historique, filtrer les résultats ou télécharger
+le JSON. Après une tâche, utiliser **Actualiser**. Les diagnostics API sont
+regroupés avec les inventaires. Les rapports créés séparément sur le NAS
+ne sont pas synchronisés. Les fichiers exportés contiennent des chemins
+et des métadonnées de la médiathèque.
+
+Dans le tableau de bord administrateur, ouvrir **Tâches planifiées** puis
+**Jellyfin Organizer**. Utiliser ▶ pour lancer une tâche. Aucun déclencheur
+par défaut. Les tâches s'exécutent une à la fois sur le serveur Jellyfin,
+avec la bibliothèque NAS montée sur `/mnt/media`. Les rapports JSON et Markdown
+se trouvent sur le serveur dans `/var/lib/jellyfin/organizer/reports`.
+Le nettoyage produit une liste à examiner et ne supprime aucun fichier.
+
+## Construire une version
+
+Avec le SDK .NET 10 et les bibliothèques de Jellyfin 12.4, synchroniser la version dans `plugin/meta.json`, `plugin/Organizer.cs` et le projet .NET. Actualiser `RELEASE.md` puis exécuter depuis la racine du dépôt.
+
+```bash
+dotnet build plugin -c Release -p:JellyfinBin=/usr/lib/jellyfin/bin
+python3 package_plugin.py plugin/bin/Release/net10.0/Jellyfin.Plugin.Organizer.dll
+```
+
+Publier le ZIP et son fichier SHA-256 depuis `dist/` dans une release GitHub portant le tag `v` suivi des quatre composantes de la version. Vérifier le téléchargement public et publier le manifeste à la racine de la branche `main`. Les versions publiées conservent leurs URL et leurs empreintes.
+
+## Script autonome sur NAS
 
 1. Copier le dossier vers `~/scripts/jellyfin-organizer/`.
 2. Créer le fichier `.env` avec permissions strictes:
@@ -17,7 +161,7 @@ Ce script est conçu pour inventorier et préparer un plan de rangement sans mod
 ```bash
 mkdir -p ~/scripts/jellyfin-organizer/reports
 cat > ~/scripts/jellyfin-organizer/.env <<'EOF'
-JELLYFIN_URL=http://192.168.0.6:8096
+JELLYFIN_URL=http://serveur-jellyfin:8096
 MEDIA_ROOT=/volume2/video
 JELLYFIN_API_KEY=COLLER_CLE_API_ICI
 EOF
@@ -44,3 +188,20 @@ Le script tente automatiquement plusieurs stratégies d'authentification Jellyfi
 - `query-api-key`
 
 Le rapport `scan-*.json`/`scan-*.md` inclut les tentatives et la stratégie retenue.
+
+## Rangement dans Jellyfin Organizer 2.2
+
+Ouvrir la page du plugin avec un compte administrateur. Choisir le mode de simulation avant de sélectionner un lot.
+
+- **Films avec historique ou coffret** — vérifier les identités proposées et identifier manuellement les titres ambigus.
+- **Comparaison des versions** — examiner les formats et les pistes. Les deux vidéos sont conservées. Les annexes partagées peuvent empêcher leur séparation.
+- **Séries** — choisir une série et vérifier les saisons et les numéros des épisodes indexés. Les épisodes ambigus restent exclus.
+- **Animés** — rechercher la série et confirmer son identité. Le choix est enregistré séparément du déplacement. Les profils doivent pouvoir accéder aux fiches pour sauvegarder leurs données.
+
+L’aperçu indique le nom prévu pour chaque vidéo. Le plugin suit les modèles `Titre (année).mkv` et `Série - S01E02.mkv` en conservant l’extension et les suffixes des annexes. Le renommage concerne les nouveaux déplacements. Les anciens journaux restent utilisables.
+
+Avant le déplacement, le plugin sauvegarde les métadonnées descriptives dans le journal et prépare une fiche NFO locale pour Jellyfin. Il conserve les NFO existants et évite de recopier une identité remplacée manuellement. Les profils restent dans le journal privé. Lors de l’annulation, les fichiers retrouvent leur nom initial. Si une fiche générée a été modifiée entre-temps, le retour est bloqué pour la préserver.
+
+Commencer par un petit lot. Après la réindexation, ouvrir le journal et cliquer sur **Vérifier et restaurer les données**. Cette étape contrôle les identités et restaure les données de lecture et les associations aux coffrets pour les lots protégés. En cas de divergence, vérifier la fiche dans Jellyfin avant de réessayer. Après une annulation, vérifier également le retour des fichiers après réindexation.
+
+Conserver les journaux privés dans `/var/lib/jellyfin/organizer`. Ils contiennent les chemins et les historiques par compte nécessaires à la restauration.

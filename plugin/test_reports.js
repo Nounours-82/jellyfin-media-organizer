@@ -1,0 +1,139 @@
+// Test local de la sélection, sans navigateur ni accès réseau.
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const html = fs.readFileSync(__dirname + '/Reports.html', 'utf8');
+const nodes = {};
+class Element {
+    constructor() { this.value = ''; this.children = []; this.style = {}; }
+    appendChild(n) { this.children.push(n); }
+    replaceChildren() { this.children = []; }
+    querySelector(s) {
+        assert(html.includes('id="' + s.slice(1) + '"'));
+        return nodes[s] ||= new Element();
+    }
+    querySelectorAll() { return []; }
+    setAttribute(name,value) { this[name]=value; }
+    removeAttribute(name) { delete this[name]; }
+    addEventListener(name,fn) { this[name]=fn; }
+}
+const request = [];
+const rows = Array.from({length: 6}, (_, i) => ({
+    id: 'id' + i, target: 'film' + i, source: 'source' + i,
+    reason: i ? '' : 'Historique', files: [['film.mkv']]
+}));
+let tick;
+const context = {
+    setTimeout: fn => { tick=fn; return 1; }, clearTimeout: () => { tick=null; },
+    window: {confirm: () => false},
+    document: {querySelector: s => nodes[s] ||= new Element(), createElement: () => new Element()},
+    ApiClient: {getUrl: s => s, ajax: async opts => {
+        request.push(opts);
+        return {rows, limit: 25, message: 'ok'};
+    }}
+};
+vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
+(async function test() {
+    await nodes['#orgPlan'].onclick();
+    assert.equal(nodes['#orgReady'].textContent,5);
+    assert.equal(nodes['#orgExcluded'].textContent,1);
+    assert.equal(nodes['#orgList'].children.length, 5);
+    const ajax = context.ApiClient.ajax;
+    context.ApiClient.ajax = async () => ({rows,limit:25,blockers:['Analyser la médiathèque · 51,17 %']});
+    await nodes['#orgPlan'].onclick();
+    nodes['#orgPick'].onclick();
+    assert.match(nodes['#orgAvailability'].textContent,/51,17 %/);
+    assert(nodes['#orgApply'].disabled);
+    context.ApiClient.ajax = async () => ({blockers:[]});
+    await tick();
+    assert(!nodes['#orgApply'].disabled);
+    assert.match(nodes['#orgAvailability'].textContent,/disponible/);
+    context.window.confirm = () => true;
+    context.ApiClient.ajax = async () => ({error:'Occupé',blockers:['Lecture en cours']});
+    await nodes['#orgApply'].onclick();
+    assert.equal(nodes['#orgSelected'].textContent,3);
+    assert(nodes['#orgApply'].disabled);
+    assert.match(nodes['#orgAvailability'].textContent,/Lecture en cours/);
+    context.ApiClient.ajax = async () => ({blockers:[]});
+    await tick();
+    context.ApiClient.ajax = ajax;
+    context.window.confirm = () => false;
+    nodes['#orgPick'].onclick();
+    nodes['#orgApply'].onclick();
+    assert.equal(request.length, 1);
+    nodes['#orgFilter'].value = 'film5';
+    nodes['#orgFilter'].oninput();
+    assert.equal(nodes['#orgList'].children.length, 1);
+    context.window.confirm = text => text.includes('film2');
+    await nodes['#orgApply'].onclick();
+    assert.deepEqual(JSON.parse(request[1].data), ['id1','id2','id3']);
+    assert.equal(request[1].url, 'Organizer/Reports/operation/apply');
+    await nodes['#orgPlan'].onclick();
+    nodes['#orgFilter'].value = 'film5';
+    nodes['#orgFilter'].oninput();
+    nodes['#orgAll'].onclick();
+    assert.match(nodes['#orgApply'].textContent,/1\/25/);
+    nodes['#orgClear'].onclick();
+    assert(nodes['#orgApply'].disabled);
+    for (let i=6; i<=83; i++) rows.push({...rows[1],id:'id'+i,target:'film'+i});
+    await nodes['#orgPlan'].onclick();
+    nodes['#orgBlocked'].checked = true;
+    nodes['#orgBlocked'].onchange();
+    nodes['#orgAll'].onclick();
+    assert.match(nodes['#orgApply'].textContent,/25 premiers sur 83/);
+    assert.equal(nodes['#orgSelected'].textContent,83);
+    await nodes['#orgApply'].onclick();
+    assert.deepEqual(JSON.parse(request.at(-1).data),rows.slice(1,26).map(r=>r.id));
+    await nodes['#orgPlan'].onclick();
+    assert.match(nodes['#orgApply'].textContent,/25 premiers sur 58/);
+    let finish;
+    context.window.confirm = () => true;
+    context.ApiClient.ajax = () => new Promise(resolve=>{finish=resolve;});
+    context.ApiClient.getJSON = async () => ({phase:'move',done:9,total:18,films:1,count:3,title:'Film test'});
+    nodes['#orgPick'].onclick();
+    const pending = nodes['#orgApply'].onclick();
+    assert.equal(nodes['#orgBar'].value,undefined);
+    await tick();
+    assert.equal(nodes['#orgPercent'].textContent,'50 %');
+    assert.match(nodes['#orgDetail'].textContent,/1 \/ 3 films · 9 \/ 18 éléments · Film test/);
+    finish({message:'ok'});
+    await pending;
+    assert.equal(nodes['#orgPercent'].textContent,'100 %');
+    context.ApiClient.ajax = async () => ({total:3,done:2,issue:'En attente'});
+    await tick();
+    assert.equal(nodes['#orgPercent'].textContent,'66 %');
+    assert.match(nodes['#orgDetail'].textContent,/2 \/ 3 fiches/);
+    context.ApiClient.ajax = async () => ({total:3,done:3});
+    await tick();
+    assert.equal(nodes['#orgPhase'].textContent,'Réindexation terminée');
+    tick=null;
+    assert.equal(tick,null);
+    context.ApiClient.ajax = async () => ({error:'Conflit'});
+    await nodes['#orgPlan'].onclick();
+    assert(nodes['#orgProgress'].hidden);
+    assert.equal(nodes['#orgMessage'].textContent,'Conflit');
+    const page = nodes['#organizerReportsPage'];
+    page.pagehide();
+    page.pageshow();
+    await Promise.resolve();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(nodes['#orgPercent'].textContent,'50 %');
+    assert.equal(nodes['#orgProgress'].hidden,false);
+    page.pagehide();
+    assert.equal(tick,null);
+    context.ApiClient.ajax = async opts => {
+        request.push(opts);
+        if (opts.url.endsWith('/shows')) return {shows:[{id:'abc',name:'Test'}]};
+        if (opts.url.endsWith('/episodes')) return {rows:[{...rows[1],label:'S01E01',episode:true}],limit:25};
+        return {message:'ok'};
+    };
+    nodes['#orgMode'].value='shows';
+    await nodes['#orgMode'].onchange();
+    nodes['#orgShow'].value='abc';
+    await nodes['#orgShow'].onchange();
+    nodes['#orgAll'].onclick();
+    await nodes['#orgApply'].onclick();
+    assert.deepEqual(JSON.parse(request.at(-1).data),['episodes','abc','id1']);
+    assert(request.at(-1).url.endsWith('/migrate'));
+    console.log('Sélection, exclusions, filtre et confirmation OK');
+})();

@@ -8,6 +8,8 @@ Default behavior is read-only.
 
 import argparse
 import datetime as dt
+import hashlib
+import stat
 import json
 import os
 import re
@@ -24,7 +26,7 @@ VIDEO_EXTENSIONS = {
 ASSET_EXTENSIONS = {
     ".nfo", ".srt", ".ass", ".ssa", ".sub", ".idx", ".jpg", ".jpeg", ".png", ".webp"
 }
-SPECIAL_SUFFIXES = ("-poster", "-backdrop", "-landscape", "-logo")
+ART_SUFFIX = re.compile(r"-(?:poster|backdrop|landscape|logo)[0-9]*$", re.I)
 
 
 def utc_now_iso() -> str:
@@ -347,18 +349,23 @@ def build_dry_run_plan(scan_report: Dict, args: argparse.Namespace) -> Dict:
             continue
 
         by_base = defaultdict(list)
+        video_bases = {
+            os.path.splitext(item["name"])[0]
+            for item in library.get("root_files", []) if item["kind"] == "video"
+        }
         for file_item in library.get("root_files", []):
             name = file_item["name"]
             ext = os.path.splitext(name)[1].lower()
             base = os.path.splitext(name)[0]
-            normalized_base = base
-            for suffix in SPECIAL_SUFFIXES:
-                if normalized_base.endswith(suffix):
-                    normalized_base = normalized_base[: -len(suffix)]
-                    break
-            by_base[normalized_base].append(file_item)
+            if ext in {".jpg", ".jpeg", ".png", ".webp"} and base not in video_bases:
+                base = ART_SUFFIX.sub("", base)
+            by_base[base].append(file_item)
 
         existing_dirs = set(library.get("root_dirs", []))
+        for name in sorted(existing_dirs):
+            base, ext = os.path.splitext(name)
+            if ext.lower() == ".trickplay":
+                by_base[base].append({"name": name, "kind": "trickplay"})
         for base, items in by_base.items():
             has_video = any(os.path.splitext(item["name"])[1].lower() in VIDEO_EXTENSIONS for item in items)
             if not has_video:
@@ -386,13 +393,20 @@ def build_dry_run_plan(scan_report: Dict, args: argparse.Namespace) -> Dict:
             for item in items:
                 source_path = os.path.join(library_path, item["name"])
                 destination_path = os.path.join(target_folder_path, item["name"])
-                if os.path.exists(destination_path):
+                reason = None
+                if os.path.islink(source_path) or os.path.islink(target_folder_path):
+                    reason = "symbolic_link"
+                elif os.path.lexists(target_folder_path) and not os.path.isdir(target_folder_path):
+                    reason = "target_not_directory"
+                elif os.path.lexists(destination_path):
+                    reason = "destination_exists"
+                if reason:
                     plan["collisions"].append(
                         {
                             "library": library_name,
                             "source": source_path,
                             "destination": destination_path,
-                            "reason": "destination_exists",
+                            "reason": reason,
                         }
                     )
                     continue
@@ -531,11 +545,125 @@ def write_markdown_dry_run(path: str, plan: Dict) -> None:
         handle.write("\n".join(lines) + "\n")
 
 
+def video_stamp(info):
+    # Windows exposes different ctime values through lstat and fstat.
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+            None if os.name == "nt" else info.st_ctime_ns)
+
+
+def video_digest(path, stamp):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        if video_stamp(os.fstat(stream.fileno())) != stamp:
+            raise OSError("Vidéo modifiée avant lecture : " + path)
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        if video_stamp(os.fstat(stream.fileno())) != stamp or video_stamp(os.lstat(path)) != stamp:
+            raise OSError("Vidéo modifiée pendant la lecture : " + path)
+    return digest.hexdigest()
+
+
+def duplicate_review(videos, titles, errors):
+    sizes = defaultdict(list)
+    for path, stamp in videos.items():
+        sizes[stamp[2]].append(path)
+    groups = []
+    for size, paths in sizes.items():
+        if len(paths) < 2:
+            continue
+        hashes = defaultdict(list)
+        for path in sorted(paths):
+            try:
+                hashes[video_digest(path, videos[path])].append(path)
+            except OSError as exc:
+                errors.append(str(exc))
+        for digest, matches in hashes.items():
+            if len(matches) > 1:
+                groups.append(dict(paths=matches, sha256=digest, bytes_each=size,
+                                   potential_bytes=size * (len(matches)-1)))
+    versions = [sorted(paths) for paths in titles.values()
+                if len(paths) > 1 and not any(set(paths).issubset(g["paths"]) for g in groups)]
+    return dict(videos_checked=len(videos), duplicates=groups, versions=versions,
+                potential_bytes=sum(g["potential_bytes"] for g in groups))
+
+
+def cleanup_report(root, libraries):
+    rows, errors = [], []
+    videos, seen, titles = {}, set(), defaultdict(list)
+    for library in libraries:
+        start = os.path.join(root, library)
+        if os.path.islink(start):
+            errors.append("Lien ignoré : " + start)
+            continue
+        for folder, dirs, files in os.walk(start, onerror=lambda e: errors.append(str(e))):
+            local_videos = {os.path.splitext(f)[0].casefold() for f in files
+                      if os.path.splitext(f)[1].lower() in VIDEO_EXTENSIONS}
+            children = {d.casefold() for d in dirs}
+            for name in sorted(dirs + files):
+                path = os.path.join(folder, name)
+                base, ext = os.path.splitext(name.casefold())
+                if name in dirs:
+                    if name.startswith(("@", "#", ".")) or os.path.islink(path):
+                        dirs.remove(name)
+                        continue
+                    if ext != ".trickplay":
+                        continue
+                    dirs.remove(name)
+                    if base in local_videos or base in children:
+                        continue
+                    reason = "Trickplay sans vidéo du même nom"
+                    size = None
+                else:
+                    if ext in VIDEO_EXTENSIONS:
+                        try:
+                            info = os.lstat(path)
+                        except OSError as exc:
+                            errors.append(str(exc))
+                            continue
+                        key = (info.st_dev, info.st_ino) if info.st_ino else path
+                        if (not stat.S_ISREG(info.st_mode) or not info.st_size
+                                or info.st_nlink > 1 or key in seen):
+                            continue
+                        seen.add(key)
+                        videos[path] = video_stamp(info)
+                        if folder == start and library in {"Films", "Dessin Animé", "Animé"}:
+                            titles[(library, detect_title_year_from_filename(base))].append(path)
+                        continue
+                    if name.casefold() in {"thumbs.db", ".ds_store", "ehthumbs.db"}:
+                        reason = "Cache système"
+                    elif ext in {".tmp", ".part", ".crdownload"}:
+                        reason = "Fichier temporaire ou téléchargement en cours"
+                    elif (folder == start and library in {"Films", "Dessin Animé", "Animé"}
+                          and ext in {".jpg", ".jpeg", ".png", ".webp"} and ART_SUFFIX.search(base)):
+                        title = ART_SUFFIX.sub("", base)
+                        if base in local_videos or title in local_videos or title in children:
+                            continue
+                        reason = "Illustration sans vidéo du même nom"
+                    else:
+                        continue
+                    if os.path.islink(path) or not os.path.isfile(path):
+                        continue
+                    try:
+                        size = os.path.getsize(path)
+                    except OSError as exc:
+                        errors.append(str(exc))
+                        continue
+                rows.append(dict(path=path, reason=reason, bytes=size))
+    audit = duplicate_review(videos, titles, errors)
+    for group in audit["duplicates"]:
+        rows.insert(0, dict(reason="Doublons SHA-256 · conserver au moins une copie",
+                            path="\n".join(group["paths"]), bytes=group["potential_bytes"]))
+    for paths in audit["versions"]:
+        rows.append(dict(reason="Versions possibles · conserver et comparer",
+                         path="\n".join(paths), bytes=None))
+    return dict(read_only=True, review=rows, errors=errors, **audit)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Jellyfin organizer (safe-first, read-only by default)")
-    parser.add_argument("mode", choices=["scan", "dry-run", "api-check", "apply", "rollback"])
+    parser.add_argument("mode", choices=["scan", "dry-run", "cleanup", "api-check", "apply", "rollback"])
     parser.add_argument("--media-root", default="/volume2/video")
-    parser.add_argument("--jellyfin-url", default="http://192.168.0.6:8096")
+    parser.add_argument("--jellyfin-url", default="http://127.0.0.1:8096")
     parser.add_argument("--config-file", default=os.path.expanduser("~/scripts/jellyfin-organizer/.env"))
     parser.add_argument("--reports-dir", default=os.path.expanduser("~/scripts/jellyfin-organizer/reports"))
     parser.add_argument(
@@ -557,7 +685,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     cfg_values = load_kv_file(args.config_file)
     if not args.api_key:
         args.api_key = cfg_values.get("JELLYFIN_API_KEY", "")
-    if "JELLYFIN_URL" in cfg_values and args.jellyfin_url == "http://192.168.0.6:8096":
+    if "JELLYFIN_URL" in cfg_values and args.jellyfin_url == "http://127.0.0.1:8096":
         args.jellyfin_url = cfg_values["JELLYFIN_URL"]
     if "MEDIA_ROOT" in cfg_values and args.media_root == "/volume2/video":
         args.media_root = cfg_values["MEDIA_ROOT"]
@@ -590,6 +718,26 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("API_AUTH_ATTEMPTS={0}".format(len(jelly.get("api_auth_attempts") or [])))
         print("API_ERRORS={0}".format(len(scan_report.get("errors") or [])))
         return 0
+
+    if args.mode == "cleanup":
+        report = cleanup_report(args.media_root, args.libraries)
+        prefix = os.path.join(args.reports_dir, "cleanup-" + timestamp)
+        write_json(prefix + ".json", report)
+        with open(prefix + ".md", "w", encoding="utf-8") as out:
+            print("# Nettoyage à examiner\n", file=out)
+            print("{} vidéos contrôlées, {} groupes de doublons SHA-256, {} octets potentiels, "
+                  "{} groupes de versions possibles.\n".format(report["videos_checked"],
+                  len(report["duplicates"]), report["potential_bytes"], len(report["versions"])), file=out)
+            print("Aucune suppression. Vérifier les associations et les téléchargements actifs.\n", file=out)
+            print("{} éléments à vérifier, {} erreurs de lecture.\n".format(
+                len(report["review"]), len(report["errors"])), file=out)
+            for error in report["errors"]:
+                print("- Erreur : `{}`".format(error), file=out)
+            for item in report["review"]:
+                print("- {reason} — `{path}`".format(**item), file=out)
+        print("CLEANUP_MD=" + prefix + ".md")
+        print("REVIEW=", len(report["review"]), "ERRORS=", len(report["errors"]))
+        return int(bool(report["errors"]))
 
     if args.mode == "dry-run":
         scan_report = run_scan(args)

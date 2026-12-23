@@ -1,0 +1,12 @@
+{
+  "name": "Jellyfin Organizer",
+  "guid": "da35bd4b-e35d-4c10-8f72-5dc31af89e31",
+  "version": "2.2.0.0",
+  "targetAbi": "12.4.0.0",
+  "category": "General",
+  "description": "Prévisualisez le classement des films et des séries, puis renommez les vidéos et leurs annexes par lots. Conservez les fiches NFO, vérifiez les historiques et les coffrets, et isolez les doublons après confirmation. Préparation du serveur requise sous Linux avec Python 3.10+, un montage /mnt/media et une clé API locale. Consultez le guide sur GitHub avant l’installation.",
+  "overview": "Classez vos films et séries depuis Jellyfin. Aperçu, lots de 25 vidéos, suivi et annulation.",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": []
+}

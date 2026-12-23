@@ -3,3 +3,12 @@ reports/
 *.log
 *.tmp
 *.bak
+__pycache__/
+*.pyc
+bin/
+obj/
+dist/
+api.env
+# Ancien essai local, propre à une médiathèque
+/plugin/pilot.py
+/plugin/test_pilot.py
