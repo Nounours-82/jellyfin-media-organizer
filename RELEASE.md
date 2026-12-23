@@ -1,4 +1,6 @@
-## Jellyfin Organizer 2.2
+## Jellyfin Organizer 2.2.1
+
+Le nouveau logo apparaît dans le catalogue et sur la page de rangement. L’icône est embarquée dans l’extension pour rester visible hors connexion.
 
 Prévisualisez les nouveaux noms de vos films et épisodes, puis rangez jusqu’à 25 vidéos à la fois avec leurs images, sous-titres et dossiers Trickplay. Le journal permet de vérifier les identités après réindexation et de revenir aux chemins précédents.
 

@@ -17,7 +17,7 @@ def build(dll):
     dest = ROOT / "dist"
     dest.mkdir(exist_ok=True)
     archive = dest / f"Jellyfin.Plugin.Organizer_{version}.zip"
-    files = [dll, ROOT / "jellyfin_organizer.py",
+    files = [dll, ROOT / "jellyfin_organizer.py", plugin / "logo.png",
              *(plugin / name for name in ("batches.py", "workflows.py", "run.py"))]
     if dll.name != "Jellyfin.Plugin.Organizer.dll" or dll.read_bytes()[:2] != b"MZ":
         raise ValueError("DLL Organizer attendue")
@@ -37,6 +37,7 @@ def build(dll):
     previous = next((p for p in catalog if p["guid"] == meta["guid"]), {})
     package = {k:meta[k] for k in ("guid", "name", "description", "overview", "category")}
     package["owner"] = REPO.split("/")[0]
+    package["imageUrl"] = f"https://raw.githubusercontent.com/{REPO}/v{version}/plugin/logo.png"
     release = {
         "version": version,
         "changelog": (ROOT / "RELEASE.md").read_text(encoding="utf-8").strip(),

@@ -1,3 +1,5 @@
+<img src="plugin/logo.png" width="82" height="82" alt="" align="left">
+
 # Jellyfin Organizer
 
 Organisez vos films et séries depuis le tableau de bord Jellyfin. Comparez les chemins avant et après rangement, sélectionnez jusqu’à 25 vidéos par lot et suivez leur réindexation. L’extension peut renommer les annexes, conserver les fiches NFO, retrouver les historiques et isoler les doublons après confirmation.
