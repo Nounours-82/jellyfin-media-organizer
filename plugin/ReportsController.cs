@@ -51,7 +51,8 @@ public sealed class ReportsController : ControllerBase
             return BadRequest();
         if (operation == "lookup" || operation == "assign")
         {
-            if (ids.Length != 2) return BadRequest();
+            if (ids.Length != 2 && !(operation=="assign" && ids.Length==3 &&
+                ids[2] is "advanced" or "versions" or "anime")) return BadRequest();
         }
         else
         {

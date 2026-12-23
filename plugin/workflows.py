@@ -78,7 +78,9 @@ def choice_key(p):
 def assign(key, tmdb):
     require(tmdb.isdecimal(), "Référence invalide")
     if key != "anime":
-        require(any(choice_key(p)==key for lib in b.LIBS for p in (b.ROOT/lib).iterdir()
+        require(any(choice_key(p)==key for lib in b.LIBS
+                    if (b.ROOT/lib).is_dir() and not (b.ROOT/lib).is_symlink()
+                    for p in (b.ROOT/lib).iterdir()
                     if p.suffix.lower() in org.VIDEO_EXTENSIONS and p.is_file() and not p.is_symlink()
                     and p.stat().st_nlink==1), "Source modifiée")
     hit = next((h for h in lookup("Series" if key=="anime" else "Movie", tmdb)
@@ -752,8 +754,19 @@ def handle(action, ids, jobs):
         require(len(ids)==2,"Recherche incomplète")
         return {"hits":lookup(*ids)}
     if action=="assign":
-        require(len(ids)==2,"Identification incomplète")
-        return assign(*ids)
+        require(len(ids) in (2,3),"Identification incomplète")
+        if len(ids)==2:
+            return assign(*ids)
+        key,tmdb,mode=ids
+        require(mode in ("advanced","versions","anime") and (key=="anime")== (mode=="anime"),
+                "Mode d’identification invalide")
+        saved=assign(key,tmdb)
+        try:
+            # Recheck shared paths and version groups before returning new selection IDs.
+            saved["rows"]=plan(mode,[])
+        except (OSError,ValueError,RuntimeError):
+            saved["message"]+=" Les destinations n’ont pas pu être vérifiées."
+        return saved
     if action=="shows":
         return {"shows":shows()}
     if action in ("advanced","episodes","versions","anime"):

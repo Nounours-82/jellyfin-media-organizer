@@ -32,6 +32,10 @@
         #organizerReportsPage .org-wrap input::placeholder{color:#97a9c2}
         #organizerReportsPage .org-wrap input[type=checkbox]{width:19px;height:19px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
         #organizerReportsPage #orgFilterBar{margin:16px 0}
+        #organizerReportsPage #orgFinder{box-sizing:border-box;width:min(580px,94vw);max-height:85vh;overflow:auto;background:#132037;color:#eef6ff;padding:22px;border:1px solid #456080;border-radius:18px;box-shadow:0 20px 70px #0009}
+        #organizerReportsPage #orgFinder::backdrop{background:#030911b8}
+        #organizerReportsPage #orgSubject{overflow-wrap:anywhere;color:#b1c8df}
+        #organizerReportsPage #orgQuery{min-width:min(100%,210px)}
         #organizerReportsPage #orgFilterBar label{display:flex;align-items:center;gap:8px;font-size:14px}
         #organizerReportsPage #orgList{max-height:53vh;overflow:auto;scrollbar-color:#47607d transparent;padding:2px 6px 2px 2px}
         #organizerReportsPage #orgList.org-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;align-items:start}
@@ -97,10 +101,11 @@
           <button type="button" id="orgShowReports">Rapports</button>
         </nav>
         <section id="orgWork">
-          <div id="orgModes" hidden>
+          <div id="orgModes">
             <div class="org-line" style="margin-top:16px">
               <label class="org-field">Bibliothèque et traitement
                 <select id="orgMode">
+                  <option value="" selected>Choisir une bibliothèque et un traitement…</option>
                   <option value="plan">Films · rangement simple</option>
                   <option value="advanced">Films · historiques, coffrets et identification</option>
                   <option value="versions">Films · comparer les versions</option>
@@ -113,7 +118,8 @@
               </label>
               <button type="button" id="orgIdentifyAnime" hidden>Choisir la série</button>
             </div>
-            <div id="orgFinder" hidden>
+            <dialog id="orgFinder" aria-labelledby="orgFinderTitle">
+              <strong id="orgFinderTitle">Identifier avec TMDb</strong>
               <p id="orgSubject"></p>
               <div class="org-line">
                 <input type="search" class="org-field" id="orgQuery" placeholder="Titre ou identifiant TMDb" maxlength="100" aria-label="Recherche TMDb">
@@ -121,7 +127,7 @@
                 <button type="button" id="orgCancelFind">Fermer</button>
               </div>
               <div id="orgHits" role="status" style="max-height:34vh;overflow:auto"></div>
-            </div>
+            </dialog>
           </div>
           <div id="orgProgress" hidden style="position:sticky;top:5em;z-index:3">
             <div class="org-line"><strong id="orgPhase"></strong><strong id="orgPercent"></strong></div>
@@ -133,7 +139,7 @@
             <div class="org-card"><strong id="orgExcluded">0</strong>Exclus</div>
             <div class="org-card"><strong id="orgSelected">0</strong>Sélectionnés</div>
           </div>
-          <p id="orgMessage" role="status">Préparez un lot pour examiner les destinations. Aucun déplacement sans confirmation.</p>
+          <p id="orgMessage" role="status">Choisissez une bibliothèque et un traitement pour afficher les médias.</p>
           <div class="org-line" id="orgFilterBar" hidden>
             <input id="orgFilter" class="org-field" type="search" aria-label="Filtrer les films" placeholder="Titre, bibliothèque ou motif…">
             <label><input id="orgBlocked" type="checkbox"> Voir aussi les exclusions</label>
@@ -198,7 +204,7 @@
       return node;
     }
     let plan = [], busy = false, max = 25;
-    let mode = 'plan', scope = 'none', subject = '', searchSeq = 0;
+    let mode = '', scope = 'none', subject = '', searchSeq = 0;
     const planModes = ['plan','advanced','versions','anime','episodes'];
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
@@ -279,7 +285,7 @@
       try { p = await ApiClient.getJSON(ApiClient.getUrl('Organizer/Reports/progress')); }
       catch {
         if (token!==watch) return;
-        if (resume) return operate('plan');
+        if (resume) return;
         el('Detail').textContent = 'Suivi temporairement indisponible…';
       }
       if (!active || token!==watch) return;
@@ -293,7 +299,11 @@
           msg('Opération en cours sur le serveur.');
         }
       } else if (p && resume) {
-        return operate(joined ? 'history' : 'plan');
+        if (joined) {
+          el('Progress').hidden=true;
+          msg('Opération terminée. Consultez le journal pour vérifier le résultat.');
+        }
+        return;
       }
       timer = setTimeout(()=>poll(token,resume,joined),350);
     }
@@ -316,13 +326,31 @@
     function visible() {
       const q = el('Filter').value.toLowerCase().trim();
       return plan.filter(r => (!r.reason || el('Blocked').checked) &&
-        [r.source,r.target,r.reason,r.label,r.notice,r.technical].join(' ').toLowerCase().includes(q));
+        [r.source,r.target,r.reason,r.label,r.notice,r.technical,r.providers?.Tmdb].join(' ').toLowerCase().includes(q));
     }
-    function draw() {
-      list.replaceChildren();
+    function draw(patch=false) {
+      const partial=patch===true;
+      const top=list.scrollTop;
+      const reuse=new Map();
+      if (partial) {
+        const ids=new Set(visible().map(r=>r.id));
+        for (const card of Array.from(list.children)) {
+          if (ids.has(card.orgId)) reuse.set(card.orgId,card);
+          else card.remove();
+        }
+      } else list.replaceChildren();
       list.className = 'org-grid';
+      let n=0;
       for (const r of visible()) {
+        const existing=reuse.get(r.id);
+        const before=list.children[n++];
+        if (existing) {
+          if (existing!==before) list.insertBefore(existing,before||null);
+          continue;
+        }
         const row = add(list,'article','','org-film');
+        row.orgId=r.id;
+        if (before) list.insertBefore(row,before);
         const label = add(row,'label','','org-pick');
         const title = r.label || (r.item && r.target && !r.target.endsWith('/ (None)') ? r.target : r.source).split('/').pop();
         const art = add(label,'span','','org-art');
@@ -349,7 +377,8 @@
         if (r.technical) add(detail,'span',r.technical,'org-sub');
         if (r.manual) add(detail,'span','Choix TMDb enregistré','org-tag');
         if (r.technical || r.key) add(row,'div',r.source.split('/').pop(),'org-sub').style.cssText='padding:0 12px 10px;overflow-wrap:anywhere';
-        if (r.key) action(row,'Identifier',()=>identify(r.key,r.source));
+        if (r.key) action(row,r.providers?.Tmdb?'TMDb '+r.providers.Tmdb+' · Modifier':'Ajouter un ID TMDb',
+          ()=>identify(r.key,r.source,r.providers?.Tmdb));
         const check = add(label,'input','');
         check.type = 'checkbox';
         check.disabled = !!r.reason;
@@ -368,6 +397,7 @@
         }
       }
       if (!list.children.length) add(list,'p','Aucun résultat pour ce filtre.');
+      if (partial) list.scrollTop=top;
       count();
     }
     function compareQuality(d) {
@@ -457,7 +487,7 @@
       el('Reports').hidden = key!=='ShowReports';
       el('Work').hidden = key==='ShowReports';
       el('Modes').hidden = key!=='Plan';
-      el('Finder').hidden=true;
+      if (el('Finder').open) el('Finder').close();
       ++searchSeq;
     }
     async function request(op,ids) {
@@ -465,17 +495,37 @@
         contentType:'application/json',dataType:'json',data:JSON.stringify(ids)});
       return typeof reply==='string' ? JSON.parse(reply) : reply;
     }
-    function identify(key,target) {
+    function identify(key,target,current) {
       subject=key;
       ++searchSeq;
-      el('Finder').hidden=false;
       el('Subject').textContent=target;
       el('Hits').replaceChildren();
-      el('Query').value='';
+      el('Query').value=current||'';
+      el('Finder').showModal();
       el('Query').focus();
+      el('Query').select();
     }
     el('IdentifyAnime').onclick=()=>identify('anime','Choisir la série des épisodes SxxExx. Le film isolé reste séparé.');
-    el('CancelFind').onclick=()=>{ ++searchSeq; el('Finder').hidden=true; };
+    el('CancelFind').onclick=()=>{ ++searchSeq; el('Finder').close(); };
+    el('Finder').oncancel=e=>{ if (busy) e.preventDefault(); else ++searchSeq; };
+    el('Query').onkeydown=e=>{
+      if (e.key==='Enter' && !e.isComposing) { e.preventDefault(); return el('Find').onclick(); }
+    };
+    function updateIdentification(saved,key) {
+      const chosen=new Set(plan.filter(r=>selected.has(r.id)).map(r=>r.key||r.source));
+      plan=saved.rows;
+      selected.clear();
+      for (const r of plan) {
+        if (!r.reason && chosen.has(r.key||r.source)) selected.add(r.id);
+      }
+      const ready=plan.filter(r=>!r.reason).length;
+      el('Ready').textContent=ready;
+      el('Excluded').textContent=plan.length-ready;
+      draw(true);
+      const changed=plan.find(r=>r.key===key);
+      const moved=key!=='anime' && !changed;
+      msg(saved.message+(moved?' Consultez le mode '+(mode==='versions'?'Films · historiques, coffrets et identification.':'Films · comparer les versions.'):changed?.reason?' '+changed.reason:''));
+    }
     el('Find').onclick=async()=>{
       const text=el('Query').value.trim(), key=subject, id=++searchSeq;
       if (!text || busy) return;
@@ -485,20 +535,36 @@
         const d=await request('lookup',[key==='anime'?'Series':'Movie',text]);
         if (id!==searchSeq) return;
         hits.textContent=d.error || d.Error || (d.hits?.length?'':'Aucune fiche trouvée.');
-        for (const h of d.hits || []) {
+        const matches=(d.hits||[]).filter(h=>!/^\d+$/.test(text) || String(h.providers.Tmdb)===text);
+        if (!matches.length && !d.error && !d.Error) hits.textContent='Aucune fiche trouvée.';
+        for (const h of matches) {
           const card=add(hits,'div','','org-row');
           const title=h.name+' ('+(h.year || '?')+') · TMDb '+h.providers.Tmdb;
           add(card,'b',title);
           add(card,'p',h.overview);
           action(card,'Retenir cette fiche',async()=>{
-            if (id!==searchSeq || !window.confirm('Enregistrer cette identification pour le plan ?\n'+title)) return;
-            ++searchSeq;
+            if (busy || id!==searchSeq || !window.confirm('Enregistrer cette identification pour le plan ?\n'+title)) return;
+            const saving=++searchSeq;
+            busy=true;
+            el('CancelFind').disabled=el('Find').disabled=el('Query').disabled=true;
             hits.textContent='Enregistrement…';
             try {
-              const saved=await request('assign',[key,String(h.providers.Tmdb)]);
+              const saved=await request('assign',[key,String(h.providers.Tmdb),mode]);
+              if (saving!==searchSeq) return;
               if (!saved.message) { hits.textContent=saved.error || saved.Error || 'Identification impossible.'; return; }
-              if (subject===key && !el('Finder').hidden) await reload();
-            } catch { hits.textContent='Échec de l’enregistrement.'; }
+              el('Finder').close();
+              if (saved.rows) updateIdentification(saved,key);
+              else msg(saved.message+' Actualisez le plan pour vérifier les destinations.');
+            } catch { hits.textContent='Enregistrement non confirmé. Vérifiez le plan.'; }
+            finally {
+              el('CancelFind').disabled=el('Find').disabled=el('Query').disabled=false;
+              busy=false;
+              if (active && saving===searchSeq) {
+                stopWatch();
+                const token=watch;
+                timer=setTimeout(()=>indexing(token),500);
+              }
+            }
           });
         }
       } catch { if (id===searchSeq) hits.textContent='Recherche indisponible.'; }
@@ -621,9 +687,20 @@
       draw();
     };
     el('Clear').onclick = () => { selected.clear(); draw(); };
-    function reload() { return operate(mode,mode==='episodes'?[scope]:[]); }
-    el('Plan').onclick = el('Replan').onclick = reload;
-    el('Mode').onchange=()=>{selected.clear(); return operate(el('Mode').value);};
+    function chooseMode() {
+      stopWatch();
+      section('Plan');
+      plan=[]; selected.clear(); mode=''; scope='none';
+      el('Mode').value='';
+      for (const name of ['Progress','Availability','ShowField','IdentifyAnime','Summary','FilterBar','Controls'])
+        el(name).hidden=true;
+      list.replaceChildren();
+      msg('Choisissez une bibliothèque et un traitement pour afficher les médias.');
+    }
+    function reload() { return mode ? operate(mode,mode==='episodes'?[scope]:[]) : chooseMode(); }
+    el('Plan').onclick = ()=>{if (!busy) chooseMode();};
+    el('Replan').onclick = reload;
+    el('Mode').onchange=()=>{selected.clear(); return el('Mode').value?operate(el('Mode').value):chooseMode();};
     el('Show').onchange=()=>{selected.clear(); return el('Show').value ? operate('episodes',[el('Show').value]) : operate('shows');};
     el('ShowReports').onclick = () => { if (!busy) { section('ShowReports'); load(true); } };
     el('Jobs').onclick = () => operate('history');
@@ -737,10 +814,11 @@
     page.addEventListener('pageshow',() => {
       active = true;
       showVersion();
+      if (!busy) chooseMode();
       stopWatch();
       poll(watch,!busy);
     });
-    page.addEventListener('pagehide',() => { active=false; stopWatch(); ++seq; report = null; rows = []; });
+    page.addEventListener('pagehide',() => { active=false; stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
   })();
   </script>
 </div>

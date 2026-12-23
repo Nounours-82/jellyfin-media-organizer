@@ -1,4 +1,6 @@
-## Jellyfin Organizer 2.3.1
+## Jellyfin Organizer 2.4
+
+La page de rangement attend le choix d’un traitement avant de charger les médias. L’identifiant TMDb se modifie depuis une carte, sans recharger la page. Les filtres, la position dans la liste et les sélections encore valides sont conservés.
 
 Depuis le journal, vous pouvez supprimer définitivement une version écartée après comparaison. Le récapitulatif indique la taille, les pistes et la vidéo conservée. Un contrôle final et une confirmation explicite sont nécessaires pour chaque fichier. Les annexes restent en quarantaine.
 

@@ -137,6 +137,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(any(r["reason"] for r in versions))
         self.assertNotEqual(versions[0]["target"],versions[1]["target"])
 
+    def test_assign_returns_updated_plan(self):
+        film=b.ROOT/"Films"/"Original.mkv"
+        film.write_bytes(b"test")
+        key=w.choice_key(film)
+        item=dict(Name="Original",ProductionYear=2008,Id="movie",ProviderIds={"Tmdb":"123"},
+                  MediaSources=[{}],Path=str(film))
+        self.start(patch.object(b,"catalog",return_value={str(film):(item,"")}))
+        self.start(patch.object(w,"lookup",return_value=[dict(name="Corrigé",year=2009,providers={"Tmdb":"456"})]))
+        with self.assertRaises(RuntimeError):
+            w.handle("assign",[key,"456","anime"],[])
+        result=w.handle("assign",[key,"456","advanced"],[])
+        self.assertEqual(result["rows"][0]["providers"]["Tmdb"],"456")
+        self.assertEqual(result["rows"][0]["filename"],"Corrigé (2009).mkv")
+        self.assertEqual(film.read_bytes(),b"test")
+
     def test_quality_comparison_and_rollback(self):
         self.start(patch.object(b,"QUARANTINE",b.ROOT/".quality"))
         rows=[]

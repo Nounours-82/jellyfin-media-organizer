@@ -6,7 +6,16 @@ const html = fs.readFileSync(__dirname + '/Reports.html', 'utf8');
 const nodes = {};
 class Element {
     constructor() { this.value = ''; this.children = []; this.style = {}; }
-    appendChild(n) { this.children.push(n); }
+    appendChild(n) { n.parent=this; this.children.push(n); }
+    remove() { this.parent.children=this.parent.children.filter(c=>c!==this); }
+    insertBefore(n,before) {
+        n.remove();
+        this.children.splice(before?this.children.indexOf(before):this.children.length,0,n);
+    }
+    focus() {}
+    select() {}
+    showModal() { this.open=true; }
+    close() { this.open=false; }
     replaceChildren() { this.children = []; }
     querySelector(s) {
         assert(html.includes('id="' + s.slice(1) + '"'));
@@ -34,13 +43,21 @@ const context = {
 };
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
 (async function test() {
+    const page = nodes['#organizerReportsPage'];
+    context.ApiClient.getJSON=async()=>({});
+    page.pageshow();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(request.length,0);
     await nodes['#orgPlan'].onclick();
+    assert.equal(request.length,0);
+    nodes['#orgMode'].value='plan';
+    await nodes['#orgMode'].onchange();
     assert.equal(nodes['#orgReady'].textContent,5);
     assert.equal(nodes['#orgExcluded'].textContent,1);
     assert.equal(nodes['#orgList'].children.length, 5);
     const ajax = context.ApiClient.ajax;
     context.ApiClient.ajax = async () => ({rows,limit:25,blockers:['Analyser la médiathèque · 51,17 %']});
-    await nodes['#orgPlan'].onclick();
+    await nodes['#orgReplan'].onclick();
     nodes['#orgPick'].onclick();
     assert.match(nodes['#orgAvailability'].textContent,/51,17 %/);
     assert(nodes['#orgApply'].disabled);
@@ -68,7 +85,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await nodes['#orgApply'].onclick();
     assert.deepEqual(JSON.parse(request[1].data), ['id1','id2','id3']);
     assert.equal(request[1].url, 'Organizer/Reports/operation/apply');
-    await nodes['#orgPlan'].onclick();
+    await nodes['#orgReplan'].onclick();
     nodes['#orgFilter'].value = 'film5';
     nodes['#orgFilter'].oninput();
     nodes['#orgAll'].onclick();
@@ -76,7 +93,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     nodes['#orgClear'].onclick();
     assert(nodes['#orgApply'].disabled);
     for (let i=6; i<=83; i++) rows.push({...rows[1],id:'id'+i,target:'film'+i});
-    await nodes['#orgPlan'].onclick();
+    await nodes['#orgReplan'].onclick();
     nodes['#orgBlocked'].checked = true;
     nodes['#orgBlocked'].onchange();
     nodes['#orgAll'].onclick();
@@ -84,7 +101,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(nodes['#orgSelected'].textContent,83);
     await nodes['#orgApply'].onclick();
     assert.deepEqual(JSON.parse(request.at(-1).data),rows.slice(1,26).map(r=>r.id));
-    await nodes['#orgPlan'].onclick();
+    await nodes['#orgReplan'].onclick();
     assert.match(nodes['#orgApply'].textContent,/25 premiers sur 58/);
     let finish;
     context.window.confirm = () => true;
@@ -109,10 +126,9 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     tick=null;
     assert.equal(tick,null);
     context.ApiClient.ajax = async () => ({error:'Conflit'});
-    await nodes['#orgPlan'].onclick();
+    await nodes['#orgReplan'].onclick();
     assert(nodes['#orgProgress'].hidden);
     assert.equal(nodes['#orgMessage'].textContent,'Conflit');
-    const page = nodes['#organizerReportsPage'];
     page.pagehide();
     const getProgress=context.ApiClient.getJSON;
     context.ApiClient.getJSON=async url=>url.endsWith('/version')?{Version:'3.4.5.6'}:getProgress(url);
@@ -174,5 +190,36 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await panel.children.at(-1).onclick();
     assert(request.at(-1).url.endsWith('/discardVersion'));
     assert.deepEqual(JSON.parse(request.at(-1).data),['one','checked']);
-    console.log('Sélection, exclusions, filtre et confirmation OK');
+    const calls=[];
+    const films=rows.slice(1,4).map(r=>({...r,key:r.id,providers:{Tmdb:'1'}}));
+    context.ApiClient.ajax=async opts=>{
+        calls.push(opts.url.split('/').pop());
+        if (opts.url.endsWith('/advanced')) return {rows:films,limit:25};
+        if (opts.url.endsWith('/lookup')) return {hits:[{name:'Film',year:1999,providers:{Tmdb:'42'}}]};
+        assert.deepEqual(JSON.parse(opts.data),['id1','42','advanced']);
+        return {message:'OK',rows:[{...films[0],id:'updated',providers:{Tmdb:'42'}},...films.slice(1)]};
+    };
+    context.window.confirm=()=>true;
+    nodes['#orgMode'].value='advanced';
+    await nodes['#orgMode'].onchange();
+    nodes['#orgFilter'].value='film';
+    nodes['#orgFilter'].oninput();
+    nodes['#orgPick'].onclick();
+    const grid=nodes['#orgList'];
+    grid.scrollTop=235;
+    const unchanged=grid.children[1];
+    grid.children[0].children.find(c=>c.textContent.includes('Modifier')).onclick();
+    assert(nodes['#orgFinder'].open);
+    nodes['#orgQuery'].value='42';
+    await nodes['#orgQuery'].onkeydown({key:'Enter',preventDefault(){}});
+    await nodes['#orgHits'].children[0].children.at(-1).onclick();
+    assert.deepEqual(calls,['advanced','lookup','assign']);
+    assert(!nodes['#orgFinder'].open);
+    assert.equal(nodes['#orgFilter'].value,'film');
+    assert.equal(nodes['#orgSelected'].textContent,3);
+    assert.equal(grid.scrollTop,235);
+    assert.equal(grid.children[1],unchanged);
+    assert.equal(grid.children[0].orgId,'updated');
+    assert(grid.children[0].children.some(c=>c.textContent.includes('TMDb 42')));
+    console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

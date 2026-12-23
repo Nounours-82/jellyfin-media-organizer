@@ -47,8 +47,9 @@ Depuis une version 2.1 installée manuellement, conserver le dossier d’état e
 
 1. Vérifier la sauvegarde de la base et des médias. Suspendre les imports et
    les modifications externes du NAS. Éviter les lectures et tâches planifiées.
-2. Ouvrir **Jellyfin Organizer → Rangement**. La page affiche automatiquement
-   les affiches et les destinations proposées. Déplier **Voir les chemins**
+2. Ouvrir **Jellyfin Organizer → Rangement**. Choisir la bibliothèque et le traitement
+   dans la liste déroulante pour charger les affiches et les destinations. Pour les séries,
+   sélectionner ensuite la série. Déplier **Voir les chemins**
    pour examiner les fichiers. Utiliser **Actualiser** pour recalculer le plan. Ce plan
    interroge le serveur en direct. Le rapport historique de simulation ne
    suffit pas à autoriser un déplacement.
@@ -99,6 +100,12 @@ verrou sur les autres applications qui écrivent sur le NAS.
 - `api-check` : diagnostic API Jellyfin (lecture seule), avec fallback automatique sur plusieurs méthodes d'authentification.
 - `apply` / `rollback` restent désactivés en ligne de commande dans le script
   d’inventaire. Utiliser les actions administrateur de l’extension.
+
+## Modifier un identifiant TMDb
+
+Dans **Films · historiques, coffrets et identification** ou **Films · comparer les versions**, utiliser **Ajouter un ID TMDb** ou **TMDb … · Modifier** sur la carte du film. Saisir le numéro ou un titre, appuyer sur **Entrée**, puis confirmer la fiche. Pour les animés, utiliser **Choisir la série**.
+
+Le choix est enregistré pour le plan, sans déplacement. Le serveur recalcule les destinations et les associations. Les cartes inchangées restent à leur place, le filtre et les sélections encore autorisées sont conservés. Une identification peut faire passer un titre dans le mode de comparaison des versions ou inversement.
 
 ## Conserver la meilleure qualité
 
