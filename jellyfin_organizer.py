@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """
 Jellyfin organizer (safe-first).
 
@@ -82,18 +82,62 @@ def list_dir_non_recursive(path: str) -> Tuple[List[os.DirEntry], List[str]]:
 
 
 class JellyfinApiClient:
-    def __init__(self, base_url: str, api_key: str, timeout: int = 20) -> None:
+    AUTH_X_EMBY_TOKEN = "x-emby-token"
+    AUTH_X_MEDIABROWSER_TOKEN = "x-mediabrowser-token"
+    AUTH_QUERY_API_KEY = "query-api-key"
+    AUTH_AUTHORIZATION_HEADER = "authorization-header"
+
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        timeout: int = 20,
+        auth_strategy: str = AUTH_X_EMBY_TOKEN,
+        client_name: str = "jellyfin-organizer",
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
+        self.auth_strategy = auth_strategy
+        self.client_name = client_name
+        self.device_name = "nas-script"
+        self.device_id = "jellyfin-organizer-v1"
+
+    def _build_auth_header(self) -> str:
+        return (
+            'MediaBrowser Client="{0}", Device="{1}", DeviceId="{2}", Version="1.0.0", Token="{3}"'
+        ).format(self.client_name, self.device_name, self.device_id, self.api_key)
+
+    def _build_request(
+        self,
+        path: str,
+        query: Optional[Dict[str, str]] = None,
+    ) -> urllib.request.Request:
+        url = self.base_url + path
+        final_query: Dict[str, str] = {}
+        if query:
+            final_query.update(query)
+
+        if self.auth_strategy == self.AUTH_QUERY_API_KEY:
+            final_query["api_key"] = self.api_key
+
+        if final_query:
+            url += "?" + urllib.parse.urlencode(final_query)
+
+        req = urllib.request.Request(url)
+        req.add_header("Accept", "application/json")
+
+        if self.auth_strategy == self.AUTH_X_EMBY_TOKEN:
+            req.add_header("X-Emby-Token", self.api_key)
+        elif self.auth_strategy == self.AUTH_X_MEDIABROWSER_TOKEN:
+            req.add_header("X-MediaBrowser-Token", self.api_key)
+        elif self.auth_strategy == self.AUTH_AUTHORIZATION_HEADER:
+            req.add_header("Authorization", self._build_auth_header())
+
+        return req
 
     def _request_json(self, path: str, query: Optional[Dict[str, str]] = None) -> Dict:
-        url = self.base_url + path
-        if query:
-            url += "?" + urllib.parse.urlencode(query)
-        req = urllib.request.Request(url)
-        req.add_header("X-Emby-Token", self.api_key)
-        req.add_header("Accept", "application/json")
+        req = self._build_request(path=path, query=query)
         with urllib.request.urlopen(req, timeout=self.timeout) as response:
             return json.loads(response.read().decode("utf-8"))
 
@@ -129,6 +173,8 @@ def run_scan(args: argparse.Namespace) -> Dict:
         "jellyfin": {
             "base_url": args.jellyfin_url,
             "api_enabled": False,
+            "api_auth_strategy": None,
+            "api_auth_attempts": [],
             "public_info": {},
             "media_folders": [],
             "items_summary": {},
@@ -196,10 +242,42 @@ def run_scan(args: argparse.Namespace) -> Dict:
         report["warnings"].append("Jellyfin public endpoint unavailable: {0}".format(exc))
 
     if args.api_key:
-        client = JellyfinApiClient(args.jellyfin_url, args.api_key)
+        clients = [
+            JellyfinApiClient(args.jellyfin_url, args.api_key, auth_strategy=JellyfinApiClient.AUTH_AUTHORIZATION_HEADER),
+            JellyfinApiClient(args.jellyfin_url, args.api_key, auth_strategy=JellyfinApiClient.AUTH_X_EMBY_TOKEN),
+            JellyfinApiClient(args.jellyfin_url, args.api_key, auth_strategy=JellyfinApiClient.AUTH_X_MEDIABROWSER_TOKEN),
+            JellyfinApiClient(args.jellyfin_url, args.api_key, auth_strategy=JellyfinApiClient.AUTH_QUERY_API_KEY),
+        ]
         report["jellyfin"]["api_enabled"] = True
-        try:
-            folders_payload = client.get_media_folders()
+        last_error: Optional[Exception] = None
+        selected_client: Optional[JellyfinApiClient] = None
+        folders_payload: Dict = {}
+
+        for client in clients:
+            attempt = {"strategy": client.auth_strategy, "ok": False, "error": ""}
+            try:
+                folders_payload = client.get_media_folders()
+                attempt["ok"] = True
+                report["jellyfin"]["api_auth_attempts"].append(attempt)
+                selected_client = client
+                report["jellyfin"]["api_auth_strategy"] = client.auth_strategy
+                break
+            except urllib.error.HTTPError as exc:
+                attempt["error"] = "HTTP {0}".format(exc.code)
+                last_error = exc
+            except Exception as exc:  # noqa: BLE001
+                attempt["error"] = str(exc)
+                last_error = exc
+            report["jellyfin"]["api_auth_attempts"].append(attempt)
+
+        if selected_client is None:
+            if isinstance(last_error, urllib.error.HTTPError):
+                report["errors"].append("Jellyfin API HTTP error: {0}".format(last_error))
+            elif last_error is not None:
+                report["errors"].append("Jellyfin API error: {0}".format(last_error))
+            else:
+                report["errors"].append("Jellyfin API error: authentication failed with all strategies")
+        else:
             report["jellyfin"]["media_folders"] = folders_payload.get("Items", [])
 
             limit = 500
@@ -237,10 +315,6 @@ def run_scan(args: argparse.Namespace) -> Dict:
                 "page_size": limit,
             }
             report["jellyfin"]["sample_items"] = sample_items
-        except urllib.error.HTTPError as exc:
-            report["errors"].append("Jellyfin API HTTP error: {0}".format(exc))
-        except Exception as exc:  # noqa: BLE001
-            report["errors"].append("Jellyfin API error: {0}".format(exc))
     else:
         report["warnings"].append(
             "No API key loaded. API inventory skipped (filesystem inventory is complete)."
@@ -374,6 +448,22 @@ def write_markdown_scan(path: str, report: Dict) -> None:
         lines.append("- Public server: `{0}`".format(public_info.get("ServerName")))
         lines.append("- Version: `{0}`".format(public_info.get("Version")))
     lines.append("- API inventory enabled: `{0}`".format(jelly.get("api_enabled")))
+    if jelly.get("api_auth_strategy"):
+        lines.append("- API auth strategy: `{0}`".format(jelly.get("api_auth_strategy")))
+
+    attempts = jelly.get("api_auth_attempts") or []
+    if attempts:
+        lines.append("- API auth attempts:")
+        for attempt in attempts:
+            if attempt.get("ok"):
+                lines.append("  - `{0}`: `ok`".format(attempt.get("strategy")))
+            else:
+                lines.append(
+                    "  - `{0}`: `failed` ({1})".format(
+                        attempt.get("strategy"),
+                        attempt.get("error") or "unknown error",
+                    )
+                )
 
     summary = jelly.get("items_summary") or {}
     if summary:
@@ -443,7 +533,7 @@ def write_markdown_dry_run(path: str, plan: Dict) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Jellyfin organizer (safe-first, read-only by default)")
-    parser.add_argument("mode", choices=["scan", "dry-run", "apply", "rollback"])
+    parser.add_argument("mode", choices=["scan", "dry-run", "api-check", "apply", "rollback"])
     parser.add_argument("--media-root", default="/volume2/video")
     parser.add_argument("--jellyfin-url", default="http://192.168.0.6:8096")
     parser.add_argument("--config-file", default=os.path.expanduser("~/scripts/jellyfin-organizer/.env"))
@@ -486,6 +576,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         write_markdown_scan(scan_md, scan_report)
         print("SCAN_JSON={0}".format(scan_json))
         print("SCAN_MD={0}".format(scan_md))
+        return 0
+
+    if args.mode == "api-check":
+        scan_report = run_scan(args)
+        write_json(scan_json, scan_report)
+        write_markdown_scan(scan_md, scan_report)
+        print("SCAN_JSON={0}".format(scan_json))
+        print("SCAN_MD={0}".format(scan_md))
+        jelly = scan_report.get("jellyfin", {})
+        print("API_ENABLED={0}".format(jelly.get("api_enabled")))
+        print("API_AUTH_STRATEGY={0}".format(jelly.get("api_auth_strategy") or ""))
+        print("API_AUTH_ATTEMPTS={0}".format(len(jelly.get("api_auth_attempts") or [])))
+        print("API_ERRORS={0}".format(len(scan_report.get("errors") or [])))
         return 0
 
     if args.mode == "dry-run":

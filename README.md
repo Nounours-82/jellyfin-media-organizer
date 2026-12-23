@@ -1,4 +1,4 @@
-﻿# Jellyfin Organizer (safe-first)
+# Jellyfin Organizer (safe-first)
 
 Ce script est conçu pour inventorier et préparer un plan de rangement sans modifier les médias.
 
@@ -6,6 +6,7 @@ Ce script est conçu pour inventorier et préparer un plan de rangement sans mod
 
 - `scan` : inventaire fichiers + API Jellyfin si clé fournie.
 - `dry-run` : inventaire + plan théorique de déplacements (lecture seule).
+- `api-check` : diagnostic API Jellyfin (lecture seule), avec fallback automatique sur plusieurs méthodes d'authentification.
 - `apply` / `rollback` : volontairement désactivés dans cette première version.
 
 ## Installation NAS
@@ -28,6 +29,18 @@ chmod 600 ~/scripts/jellyfin-organizer/.env
 ```bash
 /usr/bin/python3 ~/scripts/jellyfin-organizer/jellyfin_organizer.py scan
 /usr/bin/python3 ~/scripts/jellyfin-organizer/jellyfin_organizer.py dry-run
+/usr/bin/python3 ~/scripts/jellyfin-organizer/jellyfin_organizer.py api-check
 ```
 
 Les rapports sont générés dans `~/scripts/jellyfin-organizer/reports/`.
+
+## Diagnostic API (401)
+
+Le script tente automatiquement plusieurs stratégies d'authentification Jellyfin :
+
+- `authorization-header`
+- `x-emby-token`
+- `x-mediabrowser-token`
+- `query-api-key`
+
+Le rapport `scan-*.json`/`scan-*.md` inclut les tentatives et la stratégie retenue.
