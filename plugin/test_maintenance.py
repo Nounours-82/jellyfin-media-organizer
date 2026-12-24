@@ -1,4 +1,5 @@
 import os
+import fcntl
 import tempfile
 import time
 import unittest
@@ -79,3 +80,91 @@ class MaintenanceTests(unittest.TestCase):
         job = b.handle("maintenanceLog",[])["jobs"][0]
         b.handle("recoverMedia",[job["id"]])
         self.assertEqual(len(list(reports.iterdir())),2)
+
+    def test_partial_and_ignore(self):
+        part = self.base/"clip.mp4.part"
+        part.write_bytes(b"partial")
+        complete = self.base/"clip.mp4"
+        complete.write_bytes(b"complete")
+        self.assertFalse(m.inventory()[1])
+        self.old(part)
+        m.publish()
+        review = m.inventory()[0]["review"][0]
+        self.assertTrue(review["partial"])
+        key = review["reviewId"]
+        target = review["maintenanceId"]
+        self.assertIn(key,b.handle("ignoreMedia",[key])["ignored"])
+        with self.assertRaises(RuntimeError):
+            b.handle("isolateMedia",[target])
+        self.assertIn(key,b.handle("maintenanceLog",[])["ignored"])
+        b.handle("unignoreMedia",[key])
+        with part.open("r+b") as stream:
+            fcntl.flock(stream,fcntl.LOCK_EX)
+            with self.assertRaisesRegex(RuntimeError,"verrou"):
+                b.handle("isolateMedia",[target])
+        with patch.object(m.time,"sleep",side_effect=lambda n:part.write_bytes(b"new")):
+            with self.assertRaises(RuntimeError):
+                b.handle("isolateMedia",[target])
+        self.assertTrue(part.exists())
+        self.old(part)
+        with patch.object(m.time,"sleep"):
+            b.handle("isolateMedia",list(m.inventory()[1]))
+        self.assertFalse(part.exists())
+        self.assertEqual(complete.read_bytes(),b"complete")
+
+    def test_partial_without_final(self):
+        p = self.base/"trailer.mp4.part"
+        p.write_bytes(b"part")
+        self.old(p)
+        report, valid = m.inventory()
+        self.assertFalse(valid)
+        self.assertIn("vidéo finale",report["review"][0]["protected"])
+
+    def test_trailer_comparison(self):
+        copies = [self.base/title/"trailers"/"same.mp4" for title in ("a","b")]
+        for x in copies:
+            x.parent.mkdir(parents=True)
+            x.write_bytes(b"identical")
+        art = copies[0].with_suffix(".trickplay")
+        art.mkdir()
+        (art/"1.jpg").touch()
+        m.publish()
+        key = m.inventory()[0]["review"][0]["reviewId"]
+        with patch.object(m.w,"technical",return_value="1080p"):
+            result = b.handle("compareMedia",[key])
+        self.assertEqual(result["kind"],"isolateTrailer")
+        choice = next(f["choice"] for f in result["files"] if f["path"]==str(copies[0]))
+        with self.assertRaises(RuntimeError):
+            b.handle("isolateTrailer",[key,"0"*64])
+        b.handle("isolateTrailer",[key,choice])
+        self.assertFalse(copies[0].exists())
+        self.assertFalse(art.exists())
+        self.assertTrue(copies[1].exists())
+        job = b.handle("maintenanceLog",[])["jobs"][0]
+        b.handle("recoverMedia",[job["id"]])
+        self.assertTrue((art/"1.jpg").exists())
+        self.assertEqual(copies[0].read_bytes(),copies[1].read_bytes())
+
+    def test_stale_group(self):
+        for name in ("a","b"):
+            path=self.base/name/"trailers"/"preview.mp4"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"original")
+        m.publish()
+        key=m.inventory()[0]["review"][0]["reviewId"]
+        path.write_bytes(b"changed")
+        with self.assertRaises(RuntimeError):
+            b.handle("isolateTrailer",[key,b.identity(str(path))])
+        self.assertFalse(m.ledger())
+
+    def test_versions_no_verified_match(self):
+        for ext in (".mkv",".avi"):
+            (self.base/("Example"+ext)).write_text(ext)
+        m.publish()
+        key=m.inventory()[0]["review"][0]["reviewId"]
+        with patch.object(m.w,"technical",return_value="720p"), patch.object(m.w,"quality_plan",return_value=[]):
+            result=b.handle("compareMedia",[key])
+            self.assertEqual(len(result["files"]),2)
+            self.assertIn("TMDb",result["reason"])
+            with self.assertRaises(RuntimeError):
+                b.handle("preferMedia",[key,"a"*64])

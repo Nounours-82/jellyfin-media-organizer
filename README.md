@@ -240,9 +240,13 @@ Contrôlez les correspondances TMDb avant de transmettre au script les identifia
 
 ### Maintenance depuis Rapports
 
-Dans **Rapports**, lancez **Nouvelle analyse**. Actualiser recharge les résultats enregistrés. Les anciens rapports restent consultables. Seule une analyse de maintenance propose des cases à cocher. Le serveur recalcule les associations et compare les signatures avant chaque lot.
+Dans **Rapports**, lancez **Nouvelle analyse**. Sur un rapport de nettoyage, **Actualiser** lance une nouvelle analyse. Les autres rapports sont rechargés depuis le disque. Les anciens rapports restent consultables. Seule une analyse de maintenance propose des cases à cocher. Le serveur recalcule les associations et compare les signatures avant chaque lot.
 
-**Isoler les caches** traite les caches du filtre après confirmation. **Tout cocher** sélectionne les résultats éligibles du filtre, y compris les pages suivantes. Les sélections persistent entre les filtres. Un lot accepte jusqu’à 500 éléments. Les fichiers temporaires, les vidéos et les éléments de moins de sept jours restent protégés. Les illustrations et les aperçus orphelins demandent une sélection explicite.
+**Isoler les caches** traite les caches du filtre après confirmation. **Tout cocher** sélectionne les résultats éligibles du filtre, y compris les pages suivantes. Les sélections persistent entre les filtres. Un lot accepte jusqu’à 500 éléments. Les fichiers récents sont protégés. Les partiels `.part` et `.crdownload` doivent être inchangés depuis sept jours avec une vidéo finale homonyme de taille au moins égale. Organizer vérifie de nouveau leur signature et demande un verrou exclusif. Certains logiciels et clients NAS ne respectent pas les verrous consultatifs. Vérifiez que le téléchargement est arrêté avant confirmation.
+
+**Comparer** affiche la taille, la résolution et les pistes disponibles. Les vidéos sont exclues de la sélection groupée. Pour des bandes-annonces identiques, choisissez la copie à isoler avec ses annexes. Une copie est revérifiée par SHA-256 avant déplacement. Pour les films, les protections sur les historiques, les pistes et les identifiants restent en vigueur. Les versions et copies de films se restaurent dans le Journal, les autres éléments dans Rapports.
+
+**Ignorer** masque une anomalie pour les administrateurs sans modifier les médias. Elle réapparaît si la signature change lors d’une nouvelle analyse. Utilisez **Afficher les éléments ignorés** puis **Ne plus ignorer** pour la rétablir.
 
 Après une mise en quarantaine ou une restauration, une nouvelle analyse est enregistrée. **Restaurer** refuse tout écrasement. Les archives conservent les rapports de plus de 30 jours hors de la liste avec leurs fichiers Markdown. Le dernier rapport de chaque type reste disponible. La quarantaine et les archives ne libèrent pas d’espace disque.
 

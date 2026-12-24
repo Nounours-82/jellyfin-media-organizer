@@ -49,6 +49,7 @@ public sealed class ReportsController : ControllerBase
             or "filmsPreview" or "filmsRun" or "filmsStatus"
             or "seriesPreview" or "seriesRun" or "seriesStatus"
             or "inspectMedia" or "maintenanceLog" or "isolateMedia" or "recoverMedia" or "archiveReports"
+            or "compareMedia" or "isolateTrailer" or "ignoreMedia" or "unignoreMedia" or "preferMedia" or "duplicateMedia"
             or "reviewVersion" or "discardVersion")
             || ids == null || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 100)
             || ids.Length > (operation == "migrate" ? 27 : (operation == "isolateMedia" || operation == "treeRun") ? 500 : 25))

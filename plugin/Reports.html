@@ -170,14 +170,15 @@
             <button type="button" class="raised button-submit" id="orgInspect">Nouvelle analyse</button>
             <button type="button" class="raised" id="orgArchive" disabled>Archiver les anciens rapports</button>
           </div>
-          <p class="org-sub">Seuls les caches, illustrations et aperçus orphelins de 7 jours ou plus sont sélectionnables. Les vidéos et téléchargements restent protégés.</p>
+          <p class="org-sub">Les fichiers récents sont protégés. Comparez les vidéos séparément. La quarantaine est réversible.</p>
           <div id="orgMaintenanceMsg" role="status"></div>
           <progress id="orgMaintenanceBar" hidden aria-label="Progression de la maintenance" style="width:100%;accent-color:#55dce4"></progress>
           <div id="orgReversals"></div>
         </div>
+        <button type="button" class="raised" id="orgIgnored" hidden>Afficher les éléments ignorés</button>
         <div class="org-line" id="orgMaintenanceTools" hidden>
           <button type="button" class="raised" id="orgAuto">Isoler les caches</button>
-          <button type="button" class="raised" id="orgCheckMedia">Tout cocher</button>
+          <button type="button" class="raised" id="orgCheckMedia">Tout cocher · éligibles</button>
           <button type="button" class="raised" id="orgClearMedia">Décocher</button>
           <button type="button" class="raised button-submit" id="orgIsolateMedia" disabled>Mettre en quarantaine</button>
         </div>
@@ -979,6 +980,49 @@
         + ' · ' + date.toLocaleString('fr-FR');
     }
     const picked = new Set();
+    let ignored = new Set(), showIgnored=false;
+    const visibleItem=item=>!item || showIgnored===ignored.has(item.reviewId);
+    function syncIgnored(keys) {
+      ignored=new Set(keys||[]);
+      for(const row of report?.review||[]) if(ignored.has(row.reviewId)) picked.delete(row.maintenanceId);
+      if(report?.review) render();
+    }
+    async function toggleIgnored(item) {
+      if(busy) return;
+      busy=true;
+      try {
+        const d=await request(ignored.has(item.reviewId)?'unignoreMedia':'ignoreMedia',[item.reviewId]);
+        if(d.error) return maintenanceMsg(d.error);
+        syncIgnored(d.ignored);
+        maintenanceMsg(ignored.has(item.reviewId)?'Élément masqué jusqu’à modification du fichier.':'Élément réaffiché.');
+      } catch {maintenanceMsg('Impossible de modifier les éléments ignorés.');}
+      finally {busy=false;updatePicked();}
+    }
+    el('Ignored').onclick=()=>{showIgnored=!showIgnored;picked.clear();limit=60;render();};
+    async function compareReport(item,panel,button) {
+      if(panel.children.length) {panel.hidden=!panel.hidden;return;}
+      if(busy) return;
+      button.disabled=true;
+      button.textContent='Comparaison…';
+      try {
+        const d=await request('compareMedia',[item.reviewId]);
+        if(d.error) return maintenanceMsg(d.error);
+        for(const file of d.files) {
+          const card=add(panel,'div','','org-row');
+          add(card,'b',file.path);
+          add(card,'p',(file.size/1048576).toFixed(1)+' Mio · '+file.technical,'org-sub');
+          if(file.reason) add(card,'p',file.reason,'org-warn');
+          if(file.choice) {
+            const keep=d.files.filter(x=>x!==file).map(x=>x.path).join('\n');
+            action(card,'Mettre cette copie en quarantaine',()=>maintain(d.kind,[item.reviewId,file.choice],
+              'Isoler cette vidéo et ses annexes ?\n'+file.path+'\n\nConserver\n'+keep+'\n'+(d.warnings||[]).join('\n')));
+          }
+        }
+        for(const warning of d.warnings||[]) add(panel,'p',warning,'org-warn');
+        if(d.reason) add(panel,'p',d.reason,'org-warn');
+      } catch {maintenanceMsg('Comparaison indisponible. Relancez une analyse.');}
+      finally {button.disabled=false;button.textContent='Comparer';}
+    }
     const maintenanceMsg = text => { el('MaintenanceMsg').textContent=text; };
     function updatePicked() {
       const button=el('IsolateMedia');
@@ -988,7 +1032,7 @@
     }
     function filteredMedia() {
       const q=search.value.trim().toLowerCase();
-      return (report?.review||[]).filter(r=>r.maintenanceId && (r.reason+' '+r.path).toLowerCase().includes(q));
+      return (report?.review||[]).filter(r=>r.maintenanceId && !ignored.has(r.reviewId) && (r.reason+' '+r.path).toLowerCase().includes(q));
     }
     async function reversalList() {
       const target=el('Reversals');
@@ -997,6 +1041,7 @@
       try {
         const d=await request('maintenanceLog',[]);
         if(d.error) return maintenanceMsg(d.error);
+        syncIgnored(d.ignored);
         el('Archive').disabled=!d.archives;
         el('Archive').textContent='Archiver les rapports de plus de 30 jours · '+d.archives;
         for(const j of d.jobs||[]) {
@@ -1013,7 +1058,7 @@
       const bar=el('MaintenanceBar');
       bar.hidden=false;
       bar.removeAttribute('value');
-      const labels={inspectMedia:'Analyse de la médiathèque',isolateMedia:'Mise en quarantaine',recoverMedia:'Restauration',archiveReports:'Archivage'};
+      const labels={preferMedia:'Quarantaine de la version',duplicateMedia:'Quarantaine de la copie',isolateTrailer:'Quarantaine de la bande-annonce',inspectMedia:'Analyse de la médiathèque',isolateMedia:'Mise en quarantaine',recoverMedia:'Restauration',archiveReports:'Archivage'};
       maintenanceMsg(labels[op]+'…');
       const token=++seq;
       const pollMaintenance=async()=>{
@@ -1056,27 +1101,44 @@
       if(!ids.length || ids.length>500) return maintenanceMsg('Filtrez entre 1 et 500 caches éligibles.');
       return maintain('isolateMedia',ids,'Isoler les '+ids.length+' caches du filtre puis relancer l’analyse ?');
     };
-    el('IsolateMedia').onclick=()=>maintain('isolateMedia',[...picked],'Mettre les '+picked.size+' éléments sélectionnés en quarantaine puis relancer l’analyse ?');
+    el('IsolateMedia').onclick=()=>{
+      const partials=report.review.filter(r=>r.partial && picked.has(r.maintenanceId)).length;
+      return maintain('isolateMedia',[...picked],'Mettre les '+picked.size+' éléments sélectionnés en quarantaine puis relancer l’analyse ?'+
+        (partials?' Vérifiez que les '+partials+' téléchargements partiels sont arrêtés.':''));
+    };
     function render() {
       updatePicked();
       const q = search.value.trim().toLowerCase();
-      const matches = rows.filter(row => row.slice(0,2).join(' ').toLowerCase().includes(q));
+      const hiddenCount=rows.filter(r=>r[2] && ignored.has(r[2].reviewId)).length;
+      if(!hiddenCount) showIgnored=false;
+      el('Ignored').hidden=!hiddenCount;
+      el('Ignored').textContent=showIgnored?'Retour aux éléments à examiner':'Afficher les éléments ignorés · '+hiddenCount;
+      el('MaintenanceTools').hidden=showIgnored || !rows.some(r=>r[2]?.maintenanceId && visibleItem(r[2]));
+      const matches = rows.filter(row => visibleItem(row[2]) && row.slice(0,2).join(' ').toLowerCase().includes(q));
       el('Rows').replaceChildren();
       for (const [title, body, item] of matches.slice(0,limit)) {
         const row = add(el('Rows'),'div','','org-row');
         add(row,'b',title);
-        add(row,'div',body);
+        add(row,'div',body).style.whiteSpace='pre-wrap';
+        if(item?.reviewId) {
+          action(row,showIgnored?'Ne plus ignorer':'Ignorer',()=>toggleIgnored(item));
+          if(showIgnored) continue;
+        }
         if(item?.maintenanceId) {
           const choice=add(row,'label','','org-line');
           const box=add(choice,'input','');
           box.type='checkbox';
           box.checked=picked.has(item.maintenanceId);
           box.onchange=()=>{if(box.checked) picked.add(item.maintenanceId);else picked.delete(item.maintenanceId);updatePicked();};
-          add(choice,'span',item.automatic?'Cache · correction automatique disponible':'À examiner avant mise en quarantaine');
+          add(choice,'span',item.partial?'Partiel ancien · vidéo finale présente. Vérifiez que le téléchargement est arrêté.':item.automatic?'Cache système':'Annexe orpheline');
+          action(row,'Corriger · mettre en quarantaine',()=>maintain('isolateMedia',[item.maintenanceId],
+            'Mettre ce fichier ou dossier en quarantaine ?\n'+item.path));
+        } else if(item?.comparison && item.reviewId) {
+          add(row,'p',item.comparison==='duplicate'?'Contenu identique. Chaque dossier peut avoir besoin de sa propre copie.':'Même titre possible. Vérifiez la qualité, les langues et les sous-titres.','org-sub');
+          const button=action(row,'Comparer',()=>compareReport(item,panel,button));
+          const panel=add(row,'div','');
         } else if(item) {
-          if(title.startsWith('Versions possibles')) action(row,'Comparer les versions',()=>{el('Mode').value='versions';return el('Mode').onchange();});
-          else if(title.startsWith('Doublons')) action(row,'Examiner les copies',()=>operate('copies'));
-          else add(row,'small',item.protected || (title.includes('temporaire')?'Téléchargement protégé':'Lecture seule · lancez une nouvelle analyse'));
+          add(row,'small',item.protected || 'Lecture seule · lancez une nouvelle analyse pour actualiser les actions.');
         }
       }
       el('Status').textContent = Math.min(limit,matches.length) + ' sur ' + matches.length;
@@ -1092,9 +1154,11 @@
       for (const msg of d.errors || []) rows.push(['Erreur',msg]);
       for (const msg of d.warnings || []) rows.push(['Avertissement',msg]);
       if (d.review) {
-        stat('À examiner',d.review.length);
+        stat('Signalements',d.review.length);
+        stat('À comparer',d.review.filter(r=>r.comparison).length);
+        stat('Protégés',d.review.filter(r=>r.protected).length);
         stat('Erreurs',d.errors.length);
-        el('Note').textContent = 'Les rapports sont des instantanés. Lancez une nouvelle analyse pour actualiser les actions disponibles.';
+        el('Note').textContent = 'Actualiser recalcule les actions. Les éléments ignorés restent dans le rapport d’origine.';
         for (const r of d.review) rows.push([r.reason,r.path,r]);
         el("MaintenanceTools").hidden=!d.review.some(r=>r.maintenanceId);
       } else if (d.moves) {
@@ -1122,6 +1186,8 @@
     }
     async function load(refresh,preferred) {
       picked.clear();
+      showIgnored=false;
+      el('Ignored').hidden=true;
       el("MaintenanceTools").hidden=true;
       const id = ++seq;
       save.disabled = true;
@@ -1163,7 +1229,7 @@
       setTimeout(() => URL.revokeObjectURL(link.href),30000);
     };
     history.onchange = () => load(false);
-    el('Refresh').onclick = () => {load(true);reversalList();};
+    el('Refresh').onclick = () => {if(report?.review) return maintain('inspectMedia');load(true);reversalList();};
     search.oninput = () => { if (report) { limit = 60; render(); } };
     el('More').onclick = () => { limit += 60; render(); };
     page.addEventListener('pageshow',() => {

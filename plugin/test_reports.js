@@ -303,6 +303,44 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await nodes['#orgPlan'].onclick();
     select('a');
     assert(nodes['#orgMode'].children.some(x=>x.value==='anime'));
+    {
+    nodes['#orgSearch'].value='';
+    const group={reason:'Doublons SHA-256',path:'a.mp4\nb.mp4',reviewId:'c'.repeat(64),comparison:'duplicate'};
+    review.push(group);
+    context.ApiClient.ajax=async opts=>{
+        const op=opts.url.split('/').pop();
+        if(op==='maintenanceLog') return {ignored:[],jobs:[],archives:0};
+        if(op==='compareMedia') return {kind:'isolateTrailer',files:['a.mp4','b.mp4'].map((path,i)=>({
+            path,technical:'1080p',size:5000,choice:String(i).repeat(64)
+        }))};
+        if(op==='ignoreMedia') return {ignored:[group.reviewId]};
+        if(op==='unignoreMedia') return {ignored:[]};
+        ops.push(opts);
+        return {name:filename};
+    };
+    nodes['#orgShowReports'].onclick();
+    await new Promise(resolve=>setImmediate(resolve));
+    const cards=nodes['#orgRows'];
+    const click=(card,text)=>card.children.find(c=>c.textContent===text).onclick();
+    await click(cards.children.at(-1),'Ignorer');
+    assert.equal(cards.children.length,3);
+    nodes['#orgIgnored'].onclick();
+    assert.equal(cards.children.length,1);
+    await click(cards.children[0],'Ne plus ignorer');
+    assert.equal(cards.children.length,4);
+    const card=cards.children.at(-1);
+    await click(card,'Comparer');
+    const panel=card.children.at(-1);
+    assert.equal(panel.children.length,2);
+    context.window.confirm=()=>false;
+    await click(panel.children[0],'Mettre cette copie en quarantaine');
+    assert(!ops.find(o=>o.url.endsWith('/isolateTrailer')));
+    context.window.confirm=()=>true;
+    await click(panel.children[0],'Mettre cette copie en quarantaine');
+    assert.deepEqual(JSON.parse(ops.at(-1).data),[group.reviewId,'0'.repeat(64)]);
+    await nodes['#orgRefresh'].onclick();
+    assert(ops.at(-1).url.endsWith('/inspectMedia'));
+    }
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

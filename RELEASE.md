@@ -1,5 +1,5 @@
-## Jellyfin Organizer 2.11.0
+## Jellyfin Organizer 2.12.0
 
-Dans Rangement, choisissez une médiathèque puis un traitement. Le menu reprend les noms des bibliothèques actives de Jellyfin et masque les collections. Les actions dépendent du type et du chemin de la bibliothèque.
+Dans Rapports, lancez une nouvelle analyse pour activer les actions. Comparez les copies et les versions, masquez les éléments à conserver ou mettez les fichiers éligibles en quarantaine. Les vidéos nécessitent une confirmation individuelle.
 
-Les médias ne sont chargés qu’après le choix du traitement. La sélection, la comparaison des versions et les résultats après identification TMDb restent limités à la médiathèque choisie.
+Les téléchargements partiels récents, modifiés, verrouillés ou sans vidéo finale correspondante restent protégés. Vérifiez que votre client de téléchargement est arrêté avant de confirmer. Actualiser recalcule le rapport de nettoyage.
