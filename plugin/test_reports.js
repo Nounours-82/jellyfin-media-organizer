@@ -29,7 +29,7 @@ class Element {
 }
 const request = [];
 const rows = Array.from({length: 6}, (_, i) => ({
-    id: 'id' + i, target: 'film' + i, source: 'source' + i,
+    library:'Films', id: 'id' + i, target: 'film' + i, source: 'source' + i,
     reason: i ? '' : 'Historique', files: [['film.mkv']]
 }));
 let tick;
@@ -45,11 +45,28 @@ const context = {
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
 (async function test() {
     const page = nodes['#organizerReportsPage'];
-    context.ApiClient.getJSON=async()=>({});
+    const folders=[
+      {ItemId:'f',Name:'Cinéma',Locations:['/mnt/media/Films'],CollectionType:'movies'},
+      {ItemId:'d',Name:'Dessins',Locations:['/mnt/media/Dessin Animé']},
+      {ItemId:'s',Name:'Séries',Locations:['/mnt/media/Serie/'],CollectionType:'tvshows'},
+      {ItemId:'c',Name:'Coffrets',CollectionType:'boxsets'},
+      {ItemId:'a',Name:'Animés',LibraryOptions:{Enabled:false},Locations:['/mnt/media/Animé']}
+    ];
+    context.ApiClient.getJSON=async url=>url==='Library/VirtualFolders'?folders:{};
+    function select(key) {
+      nodes['#orgLibrary'].value=key;
+      nodes['#orgLibrary'].onchange();
+    }
     page.pageshow();
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(request.length,0);
     await nodes['#orgPlan'].onclick();
+    assert.equal(request.length,0);
+    assert.deepEqual(nodes['#orgLibrary'].children.slice(1).map(x=>x.textContent),['Cinéma','Dessins','Séries']);
+    assert(nodes['#orgMode'].disabled);
+    select('d');
+    assert.deepEqual(nodes['#orgMode'].children.map(x=>x.value),['','plan','advanced','versions']);
+    select('f');
     assert.equal(request.length,0);
     nodes['#orgMode'].value='plan';
     await nodes['#orgMode'].onchange();
@@ -132,7 +149,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(nodes['#orgMessage'].textContent,'Conflit');
     page.pagehide();
     const getProgress=context.ApiClient.getJSON;
-    context.ApiClient.getJSON=async url=>url.endsWith('/version')?{Version:'3.4.5.6'}:getProgress(url);
+    context.ApiClient.getJSON=async url=>url==='Library/VirtualFolders'?folders:url.endsWith('/version')?{Version:'3.4.5.6'}:getProgress(url);
     page.pageshow();
     await Promise.resolve();
     await new Promise(resolve=>setImmediate(resolve));
@@ -145,9 +162,10 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     context.ApiClient.ajax = async opts => {
         request.push(opts);
         if (opts.url.endsWith('/shows')) return {shows:[{id:'abc',name:'Test'}]};
-        if (opts.url.endsWith('/episodes')) return {rows:[{...rows[1],label:'S01E01',episode:true}],limit:25};
+        if (opts.url.endsWith('/episodes')) return {rows:[{...rows[1],library:'Serie',label:'S01E01',episode:true}],limit:25};
         return {message:'ok'};
     };
+    select('s');
     nodes['#orgMode'].value='shows';
     await nodes['#orgMode'].onchange();
     nodes['#orgShow'].value='abc';
@@ -162,6 +180,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
         if (opts.url.endsWith('/quality')) return {pairs:[{id:'choice',label:'Film',warnings:['Audio'],versions:rows.slice(1,3)}]};
         return {message:'ok'};
     };
+    select('f');
     nodes['#orgMode'].value='versions';
     await nodes['#orgMode'].onchange();
     assert(!nodes['#orgBest'].hidden);
@@ -229,7 +248,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     const review=[{reason:'Cache système',path:'/Films/Thumbs.db',maintenanceId:'a'.repeat(64),automatic:true},
       {reason:'Fichier temporaire',path:'/Films/test.part'},
       {reason:'Illustration',path:'/Films/test.jpg',maintenanceId:'b'.repeat(64)}];
-    context.ApiClient.getJSON=async url=>url==='Organizer/Reports'?[filename]:{review,errors:[]};
+    context.ApiClient.getJSON=async url=>url==='Library/VirtualFolders'?folders:url==='Organizer/Reports'?[filename]:{review,errors:[]};
     context.ApiClient.ajax=async opts=>{ops.push(opts);return {jobs:[],archives:0};};
     nodes['#orgHistory'].value=filename;
     nodes['#orgShowReports'].onclick();
@@ -245,11 +264,13 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.deepEqual(JSON.parse(ops.find(o=>o.url.endsWith('/isolateMedia')).data),['a'.repeat(64)]);
     context.ApiClient.ajax=async()=>({phase:'preview',moved:0,verified:0,total:2,removed:0,
         excluded:{},issues:[],groups:[{name:'Series',count:2}],token:'a'.repeat(64)});
+    select('s');
     nodes['#orgMode'].value='seriesPreview';
     await nodes['#orgMode'].onchange();
     assert(nodes['#orgMessage'].textContent.includes('Simulation'));
     assert(nodes['#orgMessage'].textContent.includes('sur 2'));
     context.ApiClient.ajax=async()=>({phase:'preview',changes:[],excluded:[{path:'a',reason:'Déjà rangé'},{path:'b',reason:'Versions multiples à comparer'}],removed:[],verified:0});
+    select('f');
     nodes['#orgMode'].value='filmsPreview';
     await nodes['#orgMode'].onchange();
     assert(nodes['#orgMessage'].textContent.includes('Aucun film à déplacer'));
@@ -264,9 +285,24 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await nodes['#orgPlan'].onclick();
     assert.equal(nodes['#orgTracking'].hidden,true);
     context.ApiClient.ajax=async()=>({pending:true,groups:[{source:'/Old',target:'/Title (2004)',token:'a'.repeat(64),count:1,changes:3,examples:[]}]});
+    select('s');
     nodes['#orgMode'].value='treePreview';
     await nodes['#orgMode'].onchange();
     assert(nodes['#orgMessage'].textContent.includes('1 séries'));
+    select('d');
+    context.ApiClient.ajax=async()=>({rows:[...rows,{...rows[1],id:'cartoon',library:'Dessin Animé'}],limit:25});
+    nodes['#orgMode'].value='plan';
+    await nodes['#orgMode'].onchange();
+    assert.equal(nodes['#orgReady'].textContent,1);
+    nodes['#orgAll'].onclick();
+    context.window.confirm=()=>true;
+    context.ApiClient.ajax=async opts=>{request.push(opts);return {message:'ok'};};
+    await nodes['#orgApply'].onclick();
+    assert.deepEqual(JSON.parse(request.at(-1).data),['cartoon']);
+    folders[4].LibraryOptions.Enabled=true;
+    await nodes['#orgPlan'].onclick();
+    select('a');
+    assert(nodes['#orgMode'].children.some(x=>x.value==='anime'));
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

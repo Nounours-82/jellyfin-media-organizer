@@ -1,5 +1,5 @@
-## Jellyfin Organizer 2.10.0
+## Jellyfin Organizer 2.11.0
 
-Le rangement groupé des films et des séries suspend temporairement l’extraction des images de chapitres et des aperçus Trickplay pendant la réindexation. Le plugin rétablit ensuite les réglages de la bibliothèque.
+Dans Rangement, choisissez une médiathèque puis un traitement. Le menu reprend les noms des bibliothèques actives de Jellyfin et masque les collections. Les actions dépendent du type et du chemin de la bibliothèque.
 
-Si des dossiers Trickplay ont disparu après déplacement, le bilan indique leur nombre. Une fois tout le lot validé, le plugin demande la génération globale des aperçus ou indique comment la lancer si Jellyfin est occupé. Les contrôles des vidéos, des autres annexes, des identités et des historiques restent obligatoires.
+Les médias ne sont chargés qu’après le choix du traitement. La sélection, la comparaison des versions et les résultats après identification TMDb restent limités à la médiathèque choisie.

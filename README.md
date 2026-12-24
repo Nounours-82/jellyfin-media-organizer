@@ -103,13 +103,20 @@ verrou sur les autres applications qui écrivent sur le NAS.
 
 ## Modifier un identifiant TMDb
 
-Dans **Films · historiques, coffrets et identification** ou **Films · comparer les versions**, utiliser **Ajouter un ID TMDb** ou **TMDb … · Modifier** sur la carte du film. Saisir le numéro ou un titre, appuyer sur **Entrée**, puis confirmer la fiche. Pour les animés, utiliser **Choisir la série**.
+Dans **Rangement**, choisissez la médiathèque puis le traitement. Les noms
+proviennent de Jellyfin. Les collections et les bibliothèques désactivées sont
+masquées. Les actions dépendent du type et du chemin configurés. Le rangement
+groupé des films est réservé à `/mnt/media/Films`. Pour `/mnt/media/Dessin Animé`,
+le rangement simple, l’identification et la comparaison des versions sont disponibles.
+La sélection reste limitée à la médiathèque choisie.
+
+Dans **Films → Identification, historiques et coffrets** ou **Films → comparer les versions**, utiliser **Ajouter un ID TMDb** ou **TMDb … · Modifier** sur la carte du film. Saisir le numéro ou un titre, appuyer sur **Entrée**, puis confirmer la fiche. Pour les animés, utiliser **Choisir la série**.
 
 Le choix est enregistré pour le plan, sans déplacement. Le serveur recalcule les destinations et les associations. Les cartes inchangées restent à leur place, le filtre et les sélections encore autorisées sont conservés. Une identification peut faire passer un titre dans le mode de comparaison des versions ou inversement.
 
 ## Conserver la meilleure qualité
 
-Dans **Rangement → Films · comparer les versions**, choisir **Conserver la meilleure qualité**. Ce bouton analyse tous les groupes, indépendamment des cases cochées. Chaque proposition demande une confirmation distincte.
+Dans **Rangement → Films → comparer les versions**, choisir **Conserver la meilleure qualité**. Ce bouton analyse tous les groupes, indépendamment des cases cochées. Chaque proposition demande une confirmation distincte.
 
 Le comparateur privilégie la résolution quand deux fichiers du même film ont une durée comparable (écart maximal de 30 secondes), des dimensions au moins égales et un écart d’au moins 50 % en nombre de pixels. Il ne mesure pas la qualité de l’encodage. Vérifier les pistes, la compatibilité HDR et les éditions avant de confirmer. Une langue audio connue qui manquerait dans le fichier retenu bloque l’opération. Les sous-titres intégrés et pistes non identifiées peuvent différer.
 
@@ -229,7 +236,7 @@ Conserver les journaux privés dans `/var/lib/jellyfin/organizer`. Ils contienne
 
 Le script administrateur `plugin/normalize.py` utilise les modules de la même révision que le plugin. Exécutez-le avec le compte de service Jellyfin et la configuration habituelle du serveur. Sans argument, il affiche les identifiants du plan, les chemins actuels et les destinations proposées pour la racine de Films et ses sous-dossiers directs.
 
-Contrôlez les correspondances TMDb avant de transmettre au script les identifiants choisis en arguments (25 maximum). Le script recalcule le plan, ignore les références TMDb multiples et crée un lot dans le journal. Vérifiez le lot dans Jellyfin avant le suivant. Le retour arrière peut recréer les dossiers sources vides. Les versions multiples restent disponibles dans « Films · comparer les versions ».
+Contrôlez les correspondances TMDb avant de transmettre au script les identifiants choisis en arguments (25 maximum). Le script recalcule le plan, ignore les références TMDb multiples et crée un lot dans le journal. Vérifiez le lot dans Jellyfin avant le suivant. Le retour arrière peut recréer les dossiers sources vides. Les versions multiples restent disponibles dans « Films → comparer les versions ».
 
 ### Maintenance depuis Rapports
 
@@ -241,19 +248,19 @@ Après une mise en quarantaine ou une restauration, une nouvelle analyse est enr
 
 ### Premier rangement des séries
 
-Dans **Rangement → Séries · rangement groupé**, consultez les nombres par série et les motifs d’exclusion. La simulation ne déplace rien. Après confirmation, Organizer vérifie à nouveau les fichiers, sauvegarde les données utilisateur et les fiches, puis crée un lot par série. Pendant cette phase, des vidéos peuvent être temporairement indisponibles dans Jellyfin. Évitez les analyses concurrentes.
+Dans **Rangement → Séries → rangement groupé**, consultez les nombres par série et les motifs d’exclusion. La simulation ne déplace rien. Après confirmation, Organizer vérifie à nouveau les fichiers, sauvegarde les données utilisateur et les fiches, puis crée un lot par série. Pendant cette phase, des vidéos peuvent être temporairement indisponibles dans Jellyfin. Évitez les analyses concurrentes.
 
 Une fois les déplacements terminés, Organizer demande une analyse récursive de la bibliothèque Séries. La progression compte deux étapes par épisode (déplacement puis vérification). Le nettoyage des anciens dossiers vides attend la validation complète. Les journaux individuels restent disponibles pour le retour arrière.
 
-Les erreurs de connexion temporaires entraînent de nouvelles tentatives pendant la même exécution. Si le serveur redémarre ou que les vérifications restent incomplètes, ouvrez **Séries · dernier bilan** et choisissez **Reprendre le traitement**. Un lot interrompu au milieu des déplacements nécessite un contrôle manuel dans le journal. Le bilan détaillé est enregistré dans le répertoire d’état sous le nom `series-summary-<identifiant>.json`.
+Les erreurs de connexion temporaires entraînent de nouvelles tentatives pendant la même exécution. Si le serveur redémarre ou que les vérifications restent incomplètes, ouvrez **Séries → dernier bilan** et choisissez **Reprendre le traitement**. Un lot interrompu au milieu des déplacements nécessite un contrôle manuel dans le journal. Le bilan détaillé est enregistré dans le répertoire d’état sous le nom `series-summary-<identifiant>.json`.
 
 Le client interroge les listes Jellyfin par pages de 2 000 entrées au maximum et avance du nombre de résultats reçus. Une page répétée, vide avant la fin ou dont le total change interrompt la lecture pour éviter de travailler sur un catalogue incomplet.
 
 ### Rangement groupé de Films
 
-Dans **Rangement → Films · rangement groupé**, consultez les chemins proposés, les films déjà rangés et les exclusions. **Ranger tous les films éligibles** traite en une seule opération les films indexés à la racine de Films et dans ses sous-dossiers directs. Les versions multiples restent intactes. Les titres sans identifiant TMDb, les fiches protégées et les chemins ambigus sont écartés.
+Dans **Rangement → Films → rangement groupé**, consultez les chemins proposés, les films déjà rangés et les exclusions. **Ranger tous les films éligibles** traite en une seule opération les films indexés à la racine de Films et dans ses sous-dossiers directs. Les versions multiples restent intactes. Les titres sans identifiant TMDb, les fiches protégées et les chemins ambigus sont écartés.
 
-Le plugin sauvegarde les historiques, les coffrets et les fiches avant de déplacer les fichiers. Il demande une seule réindexation de Films puis contrôle les identités avant de retirer les anciens dossiers vides. **Films · dernier bilan** permet de reprendre une vérification incomplète. Le journal permet le retour arrière.
+Le plugin sauvegarde les historiques, les coffrets et les fiches avant de déplacer les fichiers. Il demande une seule réindexation de Films puis contrôle les identités avant de retirer les anciens dossiers vides. **Films → dernier bilan** permet de reprendre une vérification incomplète. Le journal permet le retour arrière.
 
 Pendant la réindexation groupée des films et des séries, Organizer suspend
 l’extraction des images de chapitres et des aperçus Trickplay pour la bibliothèque
@@ -275,7 +282,7 @@ Le relevé s’actualise chaque minute quand l’onglet est ouvert. Après deux 
 
 ### Renommer les séries
 
-Dans **Rangement → Séries · renommer les dossiers et les épisodes**, consultez les chemins et les motifs d’exclusion avant de sélectionner les séries. Exemple de destination : `Titre (2004) [tmdbid-123]/Saison 01/Titre - S01E01.mkv`. Les saisons spéciales portent le numéro 00.
+Dans **Rangement → Séries → renommer les dossiers et les épisodes**, consultez les chemins et les motifs d’exclusion avant de sélectionner les séries. Exemple de destination : `Titre (2004) [tmdbid-123]/Saison 01/Titre - S01E01.mkv`. Les saisons spéciales portent le numéro 00.
 
 Les séries doivent avoir une année et un identifiant TMDb. Les épisodes doivent déjà se trouver dans des sous-dossiers de saison directs et avoir une numérotation vérifiable. Une collision ou un épisode ambigu exclut la série entière. Une vérification précédente en attente bloque le lancement, mais laisse la simulation accessible.
 

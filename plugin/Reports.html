@@ -111,19 +111,14 @@
         <section id="orgWork">
           <div id="orgModes">
             <div class="org-line" style="margin-top:16px">
-              <label class="org-field">Bibliothèque et traitement
-                <select id="orgMode">
-                  <option value="" selected>Choisir une bibliothèque et un traitement…</option>
-                  <option value="filmsPreview">Films · rangement groupé</option>
-                  <option value="filmsStatus">Films · dernier bilan</option>
-                  <option value="treePreview">Séries · renommer les dossiers et les épisodes</option>
-                  <option value="seriesPreview">Séries · rangement groupé</option>
-                  <option value="seriesStatus">Séries · dernier bilan</option>
-                  <option value="plan">Films · rangement simple</option>
-                  <option value="advanced">Films · historiques, coffrets et identification</option>
-                  <option value="versions">Films · comparer les versions</option>
-                  <option value="shows">Séries · ranger par saison</option>
-                  <option value="anime">Animés · identifier la série</option>
+              <label class="org-field">Médiathèque
+                <select id="orgLibrary" disabled>
+                  <option value="">Chargement des médiathèques…</option>
+                </select>
+              </label>
+              <label class="org-field">Traitement
+                <select id="orgMode" disabled>
+                  <option value="">Choisir une médiathèque d’abord</option>
                 </select>
               </label>
               <label class="org-field" id="orgShowField" hidden>Série
@@ -620,7 +615,7 @@
     };
     function updateIdentification(saved,key) {
       const chosen=new Set(plan.filter(r=>selected.has(r.id)).map(r=>r.key||r.source));
-      plan=saved.rows;
+      plan=selectedRows(saved.rows);
       selected.clear();
       for (const r of plan) {
         if (!r.reason && chosen.has(r.key||r.source)) selected.add(r.id);
@@ -631,7 +626,7 @@
       draw(true);
       const changed=plan.find(r=>r.key===key);
       const moved=key!=='anime' && !changed;
-      msg(saved.message+(moved?' Consultez le mode '+(mode==='versions'?'Films · historiques, coffrets et identification.':'Films · comparer les versions.'):changed?.reason?' '+changed.reason:''));
+      msg(saved.message+(moved?' Consultez le mode '+(mode==='versions'?'Identification, historiques et coffrets.':'Comparer les versions.'):changed?.reason?' '+changed.reason:''));
     }
     el('Find').onclick=async()=>{
       const text=el('Query').value.trim(), key=subject, id=++searchSeq;
@@ -689,8 +684,8 @@
         const token = watch;
         timer = setTimeout(()=>poll(token),200);
       }
-      section(planModes.includes(op) || op==='shows' || op==='quality' ? 'Plan' : op==='copies' ? 'Copies' : 'Jobs');
-      el('Mode').disabled=el('Show').disabled=busy;
+      section(planModes.includes(op) || op==='shows' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : op==='copies' ? 'Copies' : 'Jobs');
+      library.disabled=el('Mode').disabled=el('Show').disabled=busy;
       el('ShowField').hidden=!['episodes','shows'].includes(op);
       el('IdentifyAnime').hidden=op!=='anime';
       el('Summary').hidden = true;
@@ -797,7 +792,7 @@
           for(const issue of d.issues) add(list,'p',issue,'org-warn');
           for(const g of d.groups) add(list,'div',g.name+' · '+g.count+' épisodes · '+(g.verified?'Vérifié':g.job?'À vérifier':'À déplacer'),'org-row');
         } else if (op==='quality') {
-          compareQuality(d);
+          compareQuality({...d,pairs:d.pairs.filter(p=>p.versions.length && selectedRows(p.versions).length===p.versions.length)});
         } else if (op==='shows') {
           const select=el('Show');
           select.replaceChildren();
@@ -808,7 +803,7 @@
           mode=op;
           scope=op==='episodes' ? ids[0] : 'none';
           el('Mode').value=op==='episodes'?'shows':op;
-          plan = d.rows;
+          plan = selectedRows(d.rows);
           max = d.limit;
           const eligible = new Set(plan.filter(r=>!r.reason).map(r=>r.id));
           for (const id of selected) if (!eligible.has(id)) selected.delete(id);
@@ -856,7 +851,9 @@
           el('Detail').textContent = op==='apply' ? ids.length+' film(s) rangé(s) · Réindexation à vérifier dans le journal' : '';
         } else el('Progress').hidden = true;
         busy = false;
-        el('Mode').disabled=el('Show').disabled=false;
+        library.disabled=!choices.size;
+        el('Mode').disabled=!choices.get(library.value);
+        el('Show').disabled=false;
         el('Actions').querySelectorAll('button').forEach(b=>b.disabled=false);
         if (active && el('Tracking').hidden && !(op==='verify' && success)) {
           const token=watch;
@@ -876,6 +873,74 @@
       draw();
     };
     el('Clear').onclick = () => { selected.clear(); draw(); };
+    const movieActions = [
+      ['plan','Rangement simple'],
+      ['advanced','Identification, historiques et coffrets'],
+      ['versions','Comparer les versions']
+    ];
+    const libraryActions = new Map([
+      ['Films',[['filmsPreview','Rangement groupé'], ...movieActions, ['filmsStatus','Dernier bilan']]],
+      ['Dessin Animé',movieActions],
+      ['Animé',[['anime','Identifier la série'], ...movieActions]],
+      ['Serie',[
+        ['seriesPreview','Rangement groupé'],
+        ['shows','Ranger par saison'],
+        ['treePreview','Renommer les dossiers et les épisodes'],
+        ['seriesStatus','Dernier bilan']
+      ]]
+    ]);
+    const library = el('Library');
+    const choices = new Map();
+    let libraryRequest = 0;
+    function selectedRows(items) {
+      const root=choices.get(library.value);
+      return items.filter(row=>row.library===root);
+    }
+    function selectLibrary() {
+      chooseMode();
+      const menu=el('Mode');
+      menu.replaceChildren();
+      const actions=libraryActions.get(choices.get(library.value)) || [];
+      menu.disabled=!actions.length;
+      add(menu,'option',actions.length?'Choisir un traitement…':library.value?'Aucun traitement compatible':'Choisir une médiathèque d’abord').value='';
+      for(const [key,title] of actions) add(menu,'option',title).value=key;
+      menu.value='';
+      if(library.value) msg(actions.length?'Choisissez un traitement pour afficher les médias.':'Aucun traitement disponible pour ce type de média ou ce chemin.');
+    }
+    async function libraries() {
+      const id=++libraryRequest;
+      library.disabled=true;
+      library.value='';
+      choices.clear();
+      selectLibrary();
+      library.replaceChildren();
+      const placeholder=add(library,'option','Chargement des médiathèques…');
+      placeholder.value='';
+      try {
+        const folders=await ApiClient.getJSON(ApiClient.getUrl('Library/VirtualFolders'));
+        if(id!==libraryRequest || !active) return;
+        for(const folder of folders.filter(f=>f.Name && f.LibraryOptions?.Enabled!==false &&
+            !['boxsets','collections'].includes((f.CollectionType||'').toLowerCase()) &&
+            !/^collections?$/i.test(f.Name.trim())).sort((a,b)=>a.Name.localeCompare(b.Name,'fr'))) {
+          const paths=(folder.Locations||[]).map(p=>p.replace(/\/+$/,''));
+          const root=paths.length===1 && [...libraryActions.keys()].find(k=>paths[0]==='/mnt/media/'+k);
+          const type=(folder.CollectionType||'').toLowerCase();
+          const supported=root && (!type || type===(root==='Serie'?'tvshows':'movies'));
+          const key=String(folder.ItemId||folder.Name);
+          choices.set(key,supported?root:null);
+          add(library,'option',folder.Name).value=key;
+        }
+        placeholder.textContent=choices.size?'Choisir une médiathèque…':'Aucune médiathèque active';
+        library.disabled=!choices.size || busy;
+        if(!choices.size) msg('Aucune médiathèque active hors collections.');
+      } catch {
+        if(id===libraryRequest && active) {
+          placeholder.textContent='Médiathèques indisponibles';
+          msg('Impossible de lire les médiathèques Jellyfin. Cliquez sur Rangement pour réessayer.');
+        }
+      }
+    }
+    library.onchange=selectLibrary;
     function chooseMode() {
       stopWatch();
       section('Plan');
@@ -887,9 +952,14 @@
       msg('Choisissez une bibliothèque et un traitement pour afficher les médias.');
     }
     function reload() { return mode ? operate(mode,mode==='episodes'?[scope]:[]) : chooseMode(); }
-    el('Plan').onclick = ()=>{if (!busy) chooseMode();};
+    el('Plan').onclick = ()=>{if (!busy) return libraries();};
     el('Replan').onclick = reload;
-    el('Mode').onchange=()=>{selected.clear(); return el('Mode').value?operate(el('Mode').value):chooseMode();};
+    el('Mode').onchange=()=>{
+      const op=el('Mode').value;
+      selected.clear();
+      if(!libraryActions.get(choices.get(library.value))?.some(([key])=>key===op)) return selectLibrary();
+      return operate(op);
+    };
     el('Show').onchange=()=>{selected.clear(); return el('Show').value ? operate('episodes',[el('Show').value]) : operate('shows');};
     el('ShowReports').onclick = () => { if (!busy) { section('ShowReports'); maintenanceMsg(''); load(true); reversalList(); } };
     el('Jobs').onclick = () => operate('history');
@@ -1099,7 +1169,7 @@
     page.addEventListener('pageshow',() => {
       active = true;
       showVersion();
-      if (!busy) chooseMode();
+      if (!busy) libraries();
       stopWatch();
       poll(watch,!busy);
     });
