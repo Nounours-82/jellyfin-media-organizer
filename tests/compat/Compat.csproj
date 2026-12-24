@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(HostMajor)'=='12'">net10.0</TargetFramework>
+    <TargetFramework Condition="'$(HostMajor)'=='13'">net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="MediaBrowser.Common" HintPath="$(JellyfinBin)/MediaBrowser.Common.dll" />
+    <Reference Include="MediaBrowser.Model" HintPath="$(JellyfinBin)/MediaBrowser.Model.dll" />
+    <Reference Include="Jellyfin.Plugin.Organizer" HintPath="$(OrganizerBin)/Jellyfin.Plugin.Organizer.dll" />
+  </ItemGroup>
+</Project>

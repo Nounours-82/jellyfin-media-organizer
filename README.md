@@ -274,6 +274,19 @@ du lot entier, Organizer demande la génération globale Trickplay à Jellyfin.
 Le bilan indique si un lancement manuel est nécessaire. La demande ne garantit
 pas que Jellyfin a déjà recréé tous les aperçus.
 
+### Compatibilité Jellyfin 12 et 13
+
+Le contrôle de compatibilité compile Organizer une fois avec Jellyfin 12.4,
+puis charge la même DLL avec les bibliothèques de la branche de développement
+de Jellyfin 13. Il vérifie la version minimale, la page intégrée, les tâches
+planifiées, la politique administrateur et la réponse du contrôleur de version.
+Les tests Python et JavaScript complètent ce contrôle à chaque envoi de code,
+sur les demandes de fusion et chaque lundi dans GitHub Actions.
+
+Le test ne démarre aucun serveur et ne modifie aucune médiathèque. Avant une
+migration vers Jellyfin 13, validez encore l'installation, les appels HTTP,
+les droits et un cycle de rangement sur un serveur de test avec des copies.
+
 ### Suivi des traitements
 
 L’onglet **Suivi** présente le dernier traitement groupé de films ou de séries et les migrations externes compatibles. Il distingue les déplacements, les identités reconnues et les validations complètes. Les lots en attente affichent leurs fiches prêtes, incomplètes ou à contrôler.
