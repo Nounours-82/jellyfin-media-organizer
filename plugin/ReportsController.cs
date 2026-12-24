@@ -50,9 +50,9 @@ public sealed class ReportsController : ControllerBase
             or "seriesPreview" or "seriesRun" or "seriesStatus"
             or "inspectMedia" or "maintenanceLog" or "isolateMedia" or "recoverMedia" or "archiveReports"
             or "compareMedia" or "isolateTrailer" or "ignoreMedia" or "unignoreMedia" or "preferMedia" or "duplicateMedia"
-            or "reviewVersion" or "discardVersion")
+            or "previewPurge" or "emptyQuarantine" or "reviewVersion" or "discardVersion" or "reportChoices" or "reportBatch")
             || ids == null || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 100)
-            || ids.Length > (operation == "migrate" ? 27 : (operation == "isolateMedia" || operation == "treeRun") ? 500 : 25))
+            || ids.Length > (operation == "reportBatch" ? 1000 : operation == "migrate" ? 27 : operation is "isolateMedia" or "treeRun" or "reportChoices" or "ignoreMedia" or "unignoreMedia" ? 500 : 25))
             return BadRequest();
         if (operation == "lookup" || operation == "assign")
         {

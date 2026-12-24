@@ -11,7 +11,7 @@ from pathlib import Path
 import batches as b
 import workflows as w
 
-ACTIONS = ("inspectMedia", "isolateMedia", "maintenanceLog", "recoverMedia", "archiveReports",
+ACTIONS = ("previewPurge", "emptyQuarantine", "reportChoices", "reportBatch", "inspectMedia", "isolateMedia", "maintenanceLog", "recoverMedia", "archiveReports",
            "compareMedia", "isolateTrailer", "ignoreMedia", "unignoreMedia", "preferMedia", "duplicateMedia")
 REPORT = re.compile(r"(scan|dry-run|cleanup|api-check)-[0-9]{8}T[0-9]{6}Z\.json")
 DAY = 86400
@@ -101,17 +101,22 @@ def inventory():
     return result, valid
 
 
-def reviewed(key):
+def latest_report():
     path = max((b.STATE/"reports").glob("cleanup-*.json"), default=None)
     b.require(path and not path.is_symlink(), "Relancez l’analyse")
     report = json.loads(path.read_text())
+    return report
+
+
+def reviewed(key, report=None):
+    report = report or latest_report()
     row = next((r for r in report["review"] if r.get("reviewId")==key), None)
     b.require(row and not report["errors"], "Rapport incomplet ou périmé · relancez l’analyse")
     return row, report
 
 
-def comparison(key):
-    row, report = reviewed(key)
+def comparison(key, report=None):
+    row, report = reviewed(key, report)
     b.require(row.get("comparison"), "Groupe absent")
     paths = [Path(x) for x in row["path"].split("\n")]
     digest = next((g["sha256"] for g in report["duplicates"] if g["paths"]==list(map(str,paths))),None)
@@ -255,24 +260,32 @@ def guarded_move(job, ids):
 
 
 def handle(action, ids):
+    if action in ("previewPurge","emptyQuarantine"):
+        import quarantine_cleanup
+        return quarantine_cleanup.handle(action, ids)
+    if action in ("reportBatch","reportChoices"):
+        import report_batch
+        return report_batch.handle(action, ids)
     if action in ("ignoreMedia","unignoreMedia","compareMedia"):
-        b.require(len(ids)==1 and re.fullmatch("[a-f0-9]{64}",ids[0]), "Identifiant incorrect")
-        key = ids[0]
+        b.require(0<len(ids)<=500 and all(re.fullmatch("[a-f0-9]{64}",i) for i in ids), "Identifiant incorrect")
         if action=="compareMedia":
-            return compare(key)
+            b.require(len(ids)==1, "Choisissez un groupe")
+            return compare(ids[0])
         hidden = ignored()
         if action=="ignoreMedia":
-            reviewed(key)
-            hidden.add(key)
+            report = latest_report()
+            for key in ids:
+                reviewed(key, report)
+            hidden.update(ids)
         else:
-            hidden.discard(key)
+            hidden.difference_update(ids)
         w.private_write(b.STATE/"ignored-media.json",sorted(hidden))
         return dict(ignored=sorted(hidden))
     if action == "maintenanceLog":
         jobs = [json.loads(p.read_text()) for p in ledger()]
         return dict(ignored=sorted(ignored()),archives=sum(p.suffix==".json" for p in old_reports()),
                     jobs=[dict(id=j["id"], count=len(j["entries"]), archive=j["archive"], date=j["date"],
-                               state=j["state"]) for j in jobs if j["state"]!="restored"])
+                               state=j["state"]) for j in jobs if j["state"] not in ("restored","purged")])
     b.idle()
     if action == "inspectMedia":
         return dict(name=publish(), message="Analyse terminée")
@@ -291,7 +304,7 @@ def handle(action, ids):
         b.require(len(ids)==1 and re.fullmatch("[a-f0-9]{32}", ids[0]), "Lot invalide")
         path = b.STATE/("maintenance-"+ids[0]+".json")
         job = json.loads(path.read_text())
-        b.require(job["id"]==ids[0] and job["state"]!="restored", "Lot déjà restauré")
+        b.require(job["id"]==ids[0] and job["state"] in ("isolated","moving","restoring"), "Lot non restaurable")
         move(job, True)
         message = "Restauration terminée"
     else:

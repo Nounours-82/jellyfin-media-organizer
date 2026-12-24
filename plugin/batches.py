@@ -584,10 +584,12 @@ def discard_version(action, ids, jobs):
             ". Version conservée : "+keep.name+". Les annexes restent en quarantaine."}
 
 
-def quarantine(action, ids, jobs):
+def quarantine(action, ids, jobs, *, prepared=None):
     require(not QUARANTINE.is_symlink(), "Quarantaine invalide")
     if action in ("isolate","prefer"):
-        if action=="prefer":
+        if prepared is not None:
+            row = prepared
+        elif action=="prefer":
             import workflows
             require(not any(j["state"] in ("pending","moving","restoring","returning","isolating")
                             for j in jobs),"Vérifiez ou restaurez le lot précédent")
@@ -647,6 +649,8 @@ def quarantine(action, ids, jobs):
                 relocate(*step)
             job["state"] = "restored"
     save(job)
+    if prepared is not None:
+        return job
     if action == "purge":
         return {"message": "Vidéo supprimée. Les éventuels fichiers annexes restent en quarantaine."}
     if action=="prefer":

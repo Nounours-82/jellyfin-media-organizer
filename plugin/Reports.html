@@ -170,12 +170,40 @@
             <button type="button" class="raised button-submit" id="orgInspect">Nouvelle analyse</button>
             <button type="button" class="raised" id="orgArchive" disabled>Archiver les anciens rapports</button>
           </div>
-          <p class="org-sub">Les fichiers récents sont protégés. Comparez les vidéos séparément. La quarantaine est réversible.</p>
+          <p class="org-sub">Préparez vos choix puis confirmez le lot une seule fois. La quarantaine est réversible.</p>
           <div id="orgMaintenanceMsg" role="status"></div>
           <progress id="orgMaintenanceBar" hidden aria-label="Progression de la maintenance" style="width:100%;accent-color:#55dce4"></progress>
+          <div class="org-line">
+            <button type="button" class="raised" id="orgEmptyPreview">Vider la quarantaine…</button>
+            <span class="org-sub">Aperçu avant suppression définitive</span>
+          </div>
+          <div id="orgPurgePreview" hidden></div>
           <div id="orgReversals"></div>
         </div>
         <button type="button" class="raised" id="orgIgnored" hidden>Afficher les éléments ignorés</button>
+        <div id="orgBatchTools" class="org-row" hidden>
+          <div class="org-line">
+            <label class="org-field">Catégorie
+              <select id="orgCategory">
+                <option value="">Tous les signalements</option>
+                <option value="versions">Versions de films</option>
+                <option value="duplicate">Doublons identiques</option>
+                <option value="partial">Téléchargements</option>
+                <option value="other">Caches et annexes</option>
+              </select>
+            </label>
+            <button type="button" class="raised button-submit" id="orgReportBest">Conserver la meilleure qualité</button>
+            <button type="button" class="raised" id="orgBatchCompare">Comparer la sélection</button>
+          </div>
+          <p class="org-sub" id="orgBestNote"></p>
+          <div class="org-line">
+            <button type="button" class="raised" id="orgMarkAll">Tout sélectionner</button>
+            <button type="button" class="raised" id="orgUnmark">Tout désélectionner</button>
+            <button type="button" class="raised" id="orgIgnoreBatch">Ignorer la sélection</button>
+            <button type="button" class="raised button-submit" id="orgRunReportBatch" disabled>Traiter le lot</button>
+          </div>
+          <p id="orgBatchCount" role="status"></p>
+        </div>
         <div class="org-line" id="orgMaintenanceTools" hidden>
           <button type="button" class="raised" id="orgAuto">Isoler les caches</button>
           <button type="button" class="raised" id="orgCheckMedia">Tout cocher · éligibles</button>
@@ -993,38 +1021,170 @@
       try {
         const d=await request(ignored.has(item.reviewId)?'unignoreMedia':'ignoreMedia',[item.reviewId]);
         if(d.error) return maintenanceMsg(d.error);
+        mark(item,false);
         syncIgnored(d.ignored);
         maintenanceMsg(ignored.has(item.reviewId)?'Élément masqué jusqu’à modification du fichier.':'Élément réaffiché.');
       } catch {maintenanceMsg('Impossible de modifier les éléments ignorés.');}
       finally {busy=false;updatePicked();}
     }
-    el('Ignored').onclick=()=>{showIgnored=!showIgnored;picked.clear();limit=60;render();};
-    async function compareReport(item,panel,button) {
-      if(panel.children.length) {panel.hidden=!panel.hidden;return;}
-      if(busy) return;
-      button.disabled=true;
-      button.textContent='Comparaison…';
+    el('Ignored').onclick=()=>{showIgnored=!showIgnored;clearBatch();limit=60;render();};
+    const marked=new Set(), comparisons=new Map(), videoChoices=new Set();
+    function category(item) {
+      return item?.comparison || (item?.reason.includes('temporaire')?'partial':'other');
+    }
+    function inCategory(item) {
+      return !el('Category').value || category(item)===el('Category').value;
+    }
+    function batchRows() {
+      const q=search.value.trim().toLowerCase();
+      return (report?.review||[]).filter(r=>r.reviewId && visibleItem(r) && inCategory(r) &&
+        (r.reason+' '+r.path).toLowerCase().includes(q));
+    }
+    function mark(item,on) {
+      if(on) marked.add(item.reviewId);
+      else {
+        marked.delete(item.reviewId);
+        for(const f of comparisons.get(item.reviewId)?.files||[]) videoChoices.delete(f.choice);
+      }
+      if(item.maintenanceId) {
+        if(on && !showIgnored) picked.add(item.maintenanceId);
+        else picked.delete(item.maintenanceId);
+      }
+    }
+    function clearBatch() {
+      marked.clear();videoChoices.clear();picked.clear();
+    }
+    function batchPlan() {
+      const ids=[],lines=[];
+      for(const row of report?.review||[]) {
+        if(!row.reviewId || ignored.has(row.reviewId)) continue;
+        if(row.maintenanceId && picked.has(row.maintenanceId)) {
+          ids.push(row.reviewId,row.maintenanceId);
+          lines.push('Isoler · '+row.path+(row.partial?' · vérifier que le téléchargement est arrêté':''));
+        }
+        const files=comparisons.get(row.reviewId)?.files||[];
+        const chosen=files.filter(f=>f.choice && videoChoices.has(f.choice));
+        if(!chosen.length) continue;
+        for(const f of files) {
+          if(chosen.includes(f)) ids.push(row.reviewId,f.choice);
+          lines.push((chosen.includes(f)?'Isoler · ':'Conserver · ')+f.path+
+            (chosen.includes(f) && f.warnings?.length?'\n⚠ '+f.warnings.join(' · '):''));
+        }
+      }
+      return {ids,lines};
+    }
+    function batchCount() {
+      const n=batchPlan().ids.length/2;
+      el('BatchCount').textContent=marked.size+' signalement(s) sélectionné(s) · '+n+' élément(s) à isoler'+
+        (n>500?' · maximum 500':'');
+      el('RunReportBatch').disabled=busy || !n || n>500 || showIgnored;
+      el('RunReportBatch').hidden=showIgnored;
+      el('IgnoreBatch').disabled=busy || !marked.size || marked.size>500;
+      el('IgnoreBatch').textContent=showIgnored?'Réafficher la sélection':'Ignorer la sélection';
+      el('BatchCompare').hidden=el('ReportBest').hidden=showIgnored;
+      el('BatchCompare').disabled=!batchRows().some(r=>r.comparison && (!marked.size||marked.has(r.reviewId)));
+      el('ReportBest').disabled=!batchRows().some(r=>r.comparison==='versions');
+    }
+    el('Category').onchange=()=>{limit=60;render();};
+    el('MarkAll').onclick=()=>{batchRows().forEach(r=>mark(r,true));render();};
+    el('Unmark').onclick=()=>{clearBatch();render();};
+    el('IgnoreBatch').onclick=async()=>{
+      if(busy || !marked.size || !window.confirm((showIgnored?'Réafficher ':'Ignorer ')+marked.size+' signalement(s), sans déplacer de fichiers ?')) return;
+      busy=true;
       try {
-        const d=await request('compareMedia',[item.reviewId]);
+        const d=await request(showIgnored?'unignoreMedia':'ignoreMedia',[...marked]);
         if(d.error) return maintenanceMsg(d.error);
-        for(const file of d.files) {
-          const card=add(panel,'div','','org-row');
-          add(card,'b',file.path);
-          add(card,'p',(file.size/1048576).toFixed(1)+' Mio · '+file.technical,'org-sub');
-          if(file.reason) add(card,'p',file.reason,'org-warn');
-          if(file.choice) {
-            const keep=d.files.filter(x=>x!==file).map(x=>x.path).join('\n');
-            action(card,'Mettre cette copie en quarantaine',()=>maintain(d.kind,[item.reviewId,file.choice],
-              'Isoler cette vidéo et ses annexes ?\n'+file.path+'\n\nConserver\n'+keep+'\n'+(d.warnings||[]).join('\n')));
+        clearBatch();syncIgnored(d.ignored);
+        maintenanceMsg('Sélection mise à jour.');
+      } catch {maintenanceMsg('Impossible de modifier la sélection.');}
+      finally {busy=false;updatePicked();}
+    };
+    el('RunReportBatch').onclick=()=>{
+      const {ids,lines}=batchPlan();
+      if(!ids.length) return;
+      return maintain('reportBatch',ids,'Mettre en quarantaine '+ids.length/2+' élément(s) et leurs annexes éventuelles ?\nLes éléments sans choix restent en place.\n\n'+lines.join('\n'));
+    };
+    async function prepareGroups(items,best=false) {
+      if(busy || !items.length || items.length>500) return maintenanceMsg('Sélectionnez entre 1 et 500 groupes.');
+      const current=report;
+      busy=true;
+      maintenanceMsg('Comparaison des versions…');
+      const controls=[...el('Reports').querySelectorAll('button,select,input')];
+      const disabled=controls.map(n=>n.disabled);
+      controls.forEach(n=>n.disabled=true);
+      try {
+        const d=await request('reportChoices',items.map(r=>r.reviewId));
+        if(report!==current) return;
+        if(d.error) return maintenanceMsg(d.error);
+        let safe=0,manual=0;
+        for(const r of items) {
+          const g=d.groups[r.reviewId];
+          if(!g) continue;
+          for(const old of comparisons.get(r.reviewId)?.files||[]) videoChoices.delete(old.choice);
+          comparisons.set(r.reviewId,g);
+          marked.add(r.reviewId);
+          for(const f of g.files) if(f.choice) {
+            if(best && g.kind==='versions' && !f.warnings?.length) {videoChoices.add(f.choice);safe++;}
+            else manual++;
           }
         }
-        for(const warning of d.warnings||[]) add(panel,'p',warning,'org-warn');
-        if(d.reason) add(panel,'p',d.reason,'org-warn');
-      } catch {maintenanceMsg('Comparaison indisponible. Relancez une analyse.');}
-      finally {button.disabled=false;button.textContent='Comparer';}
+        limit=Math.max(limit,batchRows().length);
+        maintenanceMsg((best?safe+' choix sans alerte présélectionné(s) · ':'')+manual+' choix manuel(s). Vérifiez le récapitulatif avant de traiter le lot.');
+      } catch {maintenanceMsg('Comparaison indisponible. Actualisez le rapport.');}
+      finally {
+        controls.forEach((n,i)=>n.disabled=disabled[i]);
+        busy=false;
+        if(report===current) render();
+      }
+    }
+    el('ReportBest').onclick=()=>{
+      const films=batchRows().filter(r=>r.comparison==='versions');
+      const chosen=films.filter(r=>marked.has(r.reviewId));
+      return prepareGroups(chosen.length?chosen:films,true);
+    };
+    el('BatchCompare').onclick=()=>prepareGroups(batchRows().filter(r=>r.comparison && (!marked.size||marked.has(r.reviewId))));
+    function drawGroup(row,item,g) {
+      if(g.alternatives?.length) {
+        const label=add(row,'label','Version à conserver','org-field');
+        const menu=add(label,'select','');
+        const options=[g,...g.alternatives];
+        options.forEach((v,i)=>{
+          const kept=v.files.find(f=>f.keep);
+          add(menu,'option',kept.path+' · '+kept.technical).value=String(i);
+        });
+        menu.value='0';
+        menu.onchange=()=>{
+          for(const f of g.files) videoChoices.delete(f.choice);
+          const chosen=options[Number(menu.value)];
+          comparisons.set(item.reviewId,{...chosen,alternatives:options.filter(v=>v!==chosen).map(v=>({kind:v.kind,files:v.files}))});
+          render();
+        };
+      }
+      for(const f of g.files) {
+        const card=add(row,'div','','org-row');
+        add(card,'b',(f.keep?'À conserver · ':'')+f.path);
+        const sound=(f.profile?.audio||[]).map(([lang,ch,codec])=>lang+' '+codec+' '+ch+' canaux').join(', ');
+        add(card,'p',[(f.size/1048576).toFixed(1)+' Mio',f.technical,sound,f.profile?.transfer,f.classified?'Déjà classée':''].filter(Boolean).join(' · '),'org-sub');
+        for(const warning of f.warnings||[]) add(card,'p',warning,'org-warn');
+        if(f.reason) add(card,'p',f.reason,'org-warn');
+        if(!f.choice) continue;
+        const line=add(card,'label','','org-line');
+        const box=add(line,'input','');
+        box.type='checkbox';box.checked=videoChoices.has(f.choice);
+        add(line,'span',box.checked?'À isoler dans le lot':'Ajouter cette copie à la quarantaine du lot');
+        box.onchange=()=>{
+          if(box.checked) {
+            if(g.kind!=='versions') for(const other of g.files) videoChoices.delete(other.choice);
+            mark(item,true);videoChoices.add(f.choice);
+          } else videoChoices.delete(f.choice);
+          render();
+        };
+      }
+      if(g.reason) add(row,'p',g.reason,'org-warn');
     }
     const maintenanceMsg = text => { el('MaintenanceMsg').textContent=text; };
     function updatePicked() {
+      batchCount();
       const button=el('IsolateMedia');
       button.disabled=!picked.size || picked.size>500 || busy;
       button.textContent='Mettre en quarantaine · '+picked.size;
@@ -1032,7 +1192,7 @@
     }
     function filteredMedia() {
       const q=search.value.trim().toLowerCase();
-      return (report?.review||[]).filter(r=>r.maintenanceId && !ignored.has(r.reviewId) && (r.reason+' '+r.path).toLowerCase().includes(q));
+      return (report?.review||[]).filter(r=>inCategory(r) && r.maintenanceId && !ignored.has(r.reviewId) && (r.reason+' '+r.path).toLowerCase().includes(q));
     }
     async function reversalList() {
       const target=el('Reversals');
@@ -1048,17 +1208,42 @@
           const line=add(target,'div','','org-line');
           const title=(j.archive?'Archives':'Quarantaine')+' · '+new Date(j.date*1000).toLocaleString('fr-FR')+' · '+j.count+' élément(s)';
           add(line,'span',title+(j.state==='isolated'?'':' · opération interrompue'));
-          action(line,'Restaurer',()=>maintain('recoverMedia',[j.id],title+' — Restaurer les fichiers à leur emplacement initial ?'));
+          if(j.state!=='purging') action(line,'Restaurer',()=>maintain('recoverMedia',[j.id],title+' — Restaurer les fichiers à leur emplacement initial ?'));
         }
       } catch { maintenanceMsg('Historique de maintenance indisponible.'); }
     }
+    function purgePreview(data) {
+      const area=el('PurgePreview');
+      area.replaceChildren();
+      area.hidden=false;
+      const size=n=>(n/1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mio';
+      add(area,'h3',data.count+' élément(s) supprimable(s) · '+size(data.size));
+      for(const group of data.groups) {
+        const panel=add(area,'details','','org-row');
+        add(panel,'summary',group.items.length+' élément(s) · '+size(group.items.reduce((s,x)=>s+x.size,0))+' · '+group.items[0].source);
+        for(const item of group.items) {
+          add(panel,'p',item.source+' · '+size(item.size));
+          if(item.keep) add(panel,'small','Copie conservée · '+item.keep[0]);
+        }
+      }
+      for(const x of data.blocked) add(area,'p','Lot protégé · '+x.id.slice(0,8)+' · '+x.reason,'org-warn');
+      if(data.count) {
+        add(area,'p','La suppression est irréversible. Les lots protégés et les archives restent en place.','org-warn');
+        const confirm=action(area,'Supprimer définitivement les '+data.count+' éléments',()=>maintain('emptyQuarantine',[data.token],
+          'Supprimer définitivement les '+data.count+' éléments de la quarantaine ('+size(data.size)+') ? Aucun retour possible.'));
+        confirm.style.color='#ffada9';
+      }
+      action(area,'Fermer',()=>{area.hidden=true;area.replaceChildren();});
+    }
+    el('EmptyPreview').onclick=()=>maintain('previewPurge');
     async function maintain(op,ids=[],question='') {
       if(busy || (question && !window.confirm(question))) return;
       busy=true;
+      el('PurgePreview').hidden=true;
       const bar=el('MaintenanceBar');
       bar.hidden=false;
       bar.removeAttribute('value');
-      const labels={preferMedia:'Quarantaine de la version',duplicateMedia:'Quarantaine de la copie',isolateTrailer:'Quarantaine de la bande-annonce',inspectMedia:'Analyse de la médiathèque',isolateMedia:'Mise en quarantaine',recoverMedia:'Restauration',archiveReports:'Archivage'};
+      const labels={previewPurge:'Vérification de la quarantaine',emptyQuarantine:'Vidage de la quarantaine',reportBatch:'Traitement du lot',preferMedia:'Quarantaine de la version',duplicateMedia:'Quarantaine de la copie',isolateTrailer:'Quarantaine de la bande-annonce',inspectMedia:'Analyse de la médiathèque',isolateMedia:'Mise en quarantaine',recoverMedia:'Restauration',archiveReports:'Archivage'};
       maintenanceMsg(labels[op]+'…');
       const token=++seq;
       const pollMaintenance=async()=>{
@@ -1068,7 +1253,7 @@
           if(token!==seq || !busy) return;
           if(p.total) {bar.max=p.total;bar.value=p.done;}
           else bar.removeAttribute('value');
-          maintenanceMsg((labels[p.phase]||labels[op])+(p.total?' · '+p.done+' / '+p.total:'…'));
+          maintenanceMsg((p.phase==='inspectMedia' && op==='reportBatch'?'Contrôle du rapport':labels[p.phase]||labels[op])+(p.total?' · '+p.done+' / '+p.total:'…'));
         } catch {}
         if(token===seq && busy) setTimeout(pollMaintenance,500);
       };
@@ -1088,7 +1273,12 @@
         busy=false;
       }
       if(active) {
-        if(result && !result.error) await load(true,result.name);
+        if(result && !result.error && op==='previewPurge') {
+          maintenanceMsg('Aperçu uniquement · aucune suppression.');
+          purgePreview(result);
+          return;
+        }
+        if(result && !result.error && op!=='emptyQuarantine') await load(true,result.name);
         await reversalList();
       }
     }
@@ -1110,23 +1300,31 @@
       updatePicked();
       const q = search.value.trim().toLowerCase();
       const hiddenCount=rows.filter(r=>r[2] && ignored.has(r[2].reviewId)).length;
-      if(!hiddenCount) showIgnored=false;
+      if(!hiddenCount && showIgnored) {showIgnored=false;batchCount();}
       el('Ignored').hidden=!hiddenCount;
       el('Ignored').textContent=showIgnored?'Retour aux éléments à examiner':'Afficher les éléments ignorés · '+hiddenCount;
-      el('MaintenanceTools').hidden=showIgnored || !rows.some(r=>r[2]?.maintenanceId && visibleItem(r[2]));
-      const matches = rows.filter(row => visibleItem(row[2]) && row.slice(0,2).join(' ').toLowerCase().includes(q));
+      el('MaintenanceTools').hidden=showIgnored || !rows.some(r=>r[2]?.maintenanceId && !r[2].reviewId);
+      el('BatchTools').hidden=!rows.some(r=>r[2]?.reviewId);
+      el('BestNote').textContent=showIgnored?'Les éléments ignorés ne sont jamais déplacés.':'La meilleure qualité propose la résolution supérieure. Les écarts de pistes, de durée ou de HDR exigent un choix manuel. Les cases de groupe seules ne déplacent aucune vidéo.';
+      const matches = rows.filter(row => (!row[2]||inCategory(row[2])) && visibleItem(row[2]) && row.slice(0,2).join(' ').toLowerCase().includes(q));
       el('Rows').replaceChildren();
       for (const [title, body, item] of matches.slice(0,limit)) {
         const row = add(el('Rows'),'div','','org-row');
         add(row,'b',title);
         add(row,'div',body).style.whiteSpace='pre-wrap';
         if(item?.reviewId) {
+          const line=add(row,'label','','org-line');
+          const flag=add(line,'input','');
+          flag.type='checkbox';flag.checked=marked.has(item.reviewId);
+          flag.onchange=()=>{mark(item,flag.checked);render();};
+          add(line,'span',item.maintenanceId && !showIgnored?'Sélectionner pour le lot':'Sélectionner ce signalement');
           action(row,showIgnored?'Ne plus ignorer':'Ignorer',()=>toggleIgnored(item));
           if(showIgnored) continue;
         }
         if(item?.maintenanceId) {
           const choice=add(row,'label','','org-line');
           const box=add(choice,'input','');
+          box.hidden=!!item.reviewId;
           box.type='checkbox';
           box.checked=picked.has(item.maintenanceId);
           box.onchange=()=>{if(box.checked) picked.add(item.maintenanceId);else picked.delete(item.maintenanceId);updatePicked();};
@@ -1135,8 +1333,9 @@
             'Mettre ce fichier ou dossier en quarantaine ?\n'+item.path));
         } else if(item?.comparison && item.reviewId) {
           add(row,'p',item.comparison==='duplicate'?'Contenu identique. Chaque dossier peut avoir besoin de sa propre copie.':'Même titre possible. Vérifiez la qualité, les langues et les sous-titres.','org-sub');
-          const button=action(row,'Comparer',()=>compareReport(item,panel,button));
-          const panel=add(row,'div','');
+          const g=comparisons.get(item.reviewId);
+          if(g) drawGroup(row,item,g);
+          else action(row,'Comparer',()=>prepareGroups([item]));
         } else if(item) {
           add(row,'small',item.protected || 'Lecture seule · lancez une nouvelle analyse pour actualiser les actions.');
         }
@@ -1185,7 +1384,8 @@
       render();
     }
     async function load(refresh,preferred) {
-      picked.clear();
+      el('PurgePreview').hidden=true;
+      clearBatch();comparisons.clear();el('Category').value='';el('BatchTools').hidden=true;
       showIgnored=false;
       el('Ignored').hidden=true;
       el("MaintenanceTools").hidden=true;
@@ -1213,8 +1413,8 @@
         }
         const d = await ApiClient.getJSON(ApiClient.getUrl(url+'/'+encodeURIComponent(history.value)));
         if (id !== seq) return;
-        display(d);
         report = d;
+        display(d);
         save.disabled = false;
       } catch {
         if (id === seq) el('Status').textContent = 'Lecture impossible. Vérifiez vos droits administrateur et actualisez.';

@@ -310,9 +310,17 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     context.ApiClient.ajax=async opts=>{
         const op=opts.url.split('/').pop();
         if(op==='maintenanceLog') return {ignored:[],jobs:[],archives:0};
-        if(op==='compareMedia') return {kind:'isolateTrailer',files:['a.mp4','b.mp4'].map((path,i)=>({
-            path,technical:'1080p',size:5000,choice:String(i).repeat(64)
-        }))};
+        if(op==='previewPurge') return {count:1,size:512,groups:[{items:[{source:'thumbs.db',size:512}]}],blocked:[],token:'9'.repeat(64)};
+        if(op==='reportChoices') return {groups:{
+          [group.reviewId]:{kind:'trailer',files:['a.mp4','b.mp4'].map((path,i)=>({
+            path,technical:'identique',size:5000,choice:String(i).repeat(64)
+          }))},
+          ['d'.repeat(64)]:{kind:'versions',files:[
+            {path:'1080.mkv',keep:true,technical:'1080p',size:5000},
+            {path:'720.mkv',choice:'e'.repeat(64),technical:'720p',size:3000,warnings:[]},
+            {path:'480.avi',choice:'f'.repeat(64),technical:'480p',size:2000,warnings:['Audio différent']}
+          ]}
+        }};
         if(op==='ignoreMedia') return {ignored:[group.reviewId]};
         if(op==='unignoreMedia') return {ignored:[]};
         ops.push(opts);
@@ -330,16 +338,39 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(cards.children.length,4);
     const card=cards.children.at(-1);
     await click(card,'Comparer');
-    const panel=card.children.at(-1);
-    assert.equal(panel.children.length,2);
+    const flag=cards.children.at(-1).children.at(-1).children.at(-1).children[0];
+    flag.checked=true;
+    flag.onchange();
+    assert(!nodes['#orgRunReportBatch'].disabled);
     context.window.confirm=()=>false;
-    await click(panel.children[0],'Mettre cette copie en quarantaine');
-    assert(!ops.find(o=>o.url.endsWith('/isolateTrailer')));
+    await nodes['#orgRunReportBatch'].onclick();
+    assert(!ops.find(o=>o.url.endsWith('/reportBatch')));
     context.window.confirm=()=>true;
-    await click(panel.children[0],'Mettre cette copie en quarantaine');
-    assert.deepEqual(JSON.parse(ops.at(-1).data),[group.reviewId,'0'.repeat(64)]);
+    await nodes['#orgRunReportBatch'].onclick();
+    assert.deepEqual(JSON.parse(ops.at(-1).data),[group.reviewId,'1'.repeat(64)]);
+    review.push({reason:'Versions',path:'Movie',comparison:'versions',reviewId:'d'.repeat(64)});
+    await nodes['#orgRefresh'].onclick();
+    nodes['#orgCategory'].value='versions';
+    nodes['#orgCategory'].onchange();
+    assert.equal(cards.children.length,1);
+    await nodes['#orgReportBest'].onclick();
+    assert(!nodes['#orgRunReportBatch'].disabled);
+    let confirmations=0;
+    context.window.confirm=q=>{confirmations++;return q.includes('Conserver · 1080.mkv') && q.includes('Conserver · 480.avi');};
+    await nodes['#orgRunReportBatch'].onclick();
+    assert.equal(confirmations,1);
+    assert.deepEqual(JSON.parse(ops.at(-1).data),['d'.repeat(64),'e'.repeat(64)]);
     await nodes['#orgRefresh'].onclick();
     assert(ops.at(-1).url.endsWith('/inspectMedia'));
+    await nodes['#orgEmptyPreview'].onclick();
+    const purge=nodes['#orgPurgePreview'];
+    assert.equal(purge.hidden,false);
+    context.window.confirm=()=>false;
+    await click(purge,'Supprimer définitivement les 1 éléments');
+    assert(!ops.find(o=>o.url.endsWith('/emptyQuarantine')));
+    context.window.confirm=()=>true;
+    await click(purge,'Supprimer définitivement les 1 éléments');
+    assert.deepEqual(JSON.parse(ops.find(o=>o.url.endsWith('/emptyQuarantine')).data),['9'.repeat(64)]);
     }
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
