@@ -148,7 +148,7 @@ def attach(row, p, dest, siblings):
             files.append([f.name,b.stamp(f)])
     files.append([p.name,b.stamp(p)])
     existing = {x.name.casefold() for x in dest.iterdir()} if dest.exists() else set()
-    require(not any(name.casefold() in existing for name,_ in files), "Destination occupée")
+    require((row.get("workflow")=="normalize" and dest==p.parent) or not any(name.casefold() in existing for name,_ in files), "Destination occupée")
     row.update(files=files,target=str(dest))
 
 
@@ -665,7 +665,7 @@ def recover_missing(job):
     for n,(r,m) in enumerate(todo,1):
         target=b.destination(r)
         path=target.with_suffix(".nfo")
-        require(b.stamp(path)==job["generated"][str(path)] and path.read_text()==m["nfo"],
+        require(b.stamp(path)==job["generated"][str(path)] and path.read_bytes()==m["nfo"].encode("utf-8"),
                 "Fiche locale modifiée : "+str(path))
         key=index[str(target)][0]["Id"]
         url="/Items/"+key+"?userId="+admin
@@ -687,6 +687,7 @@ def recover_missing(job):
                 dto[field]=m[field]
         dto["ProviderIds"]={**m["ProviderIds"],**ids}
         dto.pop("UserData",None)
+        dto.pop("Trickplay",None)
         dto.pop("SortName",None)
         if b.api(url).get("Etag")!=dto["Etag"]:
             continue

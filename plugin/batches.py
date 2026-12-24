@@ -88,7 +88,7 @@ def catalog():
 
 def stamp(p):
     s = p.lstat()
-    require(not p.is_symlink() and (stat.S_ISDIR(s.st_mode) if p.suffix.lower() == ".trickplay"
+    require(not p.is_symlink() and (stat.S_ISDIR(s.st_mode) if p.suffix.lower() == ".trickplay" or p.name == "trailers"
             else stat.S_ISREG(s.st_mode) and s.st_nlink == 1), "Lien ou type interdit : "+p.name)
     return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns]
 
@@ -243,6 +243,12 @@ def steps(job):
             base = source.parent
             if row.get("episode"):
                 require(dest.parent.parent==ROOT/"Serie" and dest.resolve()==dest, "Saison invalide")
+            elif row.get("workflow") == "normalize":
+                require(row["library"] == "Films" and dest.parent == ROOT/"Films"
+                        and dest.resolve() == dest and base.parent in (ROOT, ROOT/"Films")
+                        and not base.name.startswith((".", "@", "#"))
+                        and base.name.lower() not in ("trailers", "extras", "bonus", "sample"),
+                        "Dossier invalide")
             else:
                 require(dest.parent==base and base==ROOT/row["library"], "Dossier invalide")
         else:
@@ -266,6 +272,11 @@ def progress(phase, done=0, total=0, title="", films=0, count=0):
 
 
 def restore(job):
+    for row in job["rows"]:
+        if row.get("workflow") == "normalize":
+            folder = Path(row["source"]).parent
+            if folder.parent == ROOT/"Films" and folder.resolve() == folder and not folder.exists():
+                folder.mkdir()
     progress("restore")
     reverse = []
     for a, b, expected in steps(job):

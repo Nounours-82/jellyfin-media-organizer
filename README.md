@@ -224,3 +224,9 @@ Avant le déplacement, le plugin sauvegarde les métadonnées descriptives dans 
 Commencer par un petit lot. Après la réindexation, ouvrir le journal et cliquer sur **Vérifier et restaurer les données**. Cette étape contrôle les identités et restaure les données de lecture et les associations aux coffrets pour les lots protégés. En cas de divergence, vérifier la fiche dans Jellyfin avant de réessayer. Après une annulation, vérifier également le retour des fichiers après réindexation.
 
 Conserver les journaux privés dans `/var/lib/jellyfin/organizer`. Ils contiennent les chemins et les historiques par compte nécessaires à la restauration.
+
+### Maintenance des anciens dossiers Films
+
+Le script administrateur `plugin/normalize.py` utilise les modules de la même révision que le plugin. Exécutez-le avec le compte de service Jellyfin et la configuration habituelle du serveur. Sans argument, il affiche les identifiants du plan, les chemins actuels et les destinations proposées pour la racine de Films et ses sous-dossiers directs.
+
+Contrôlez les correspondances TMDb avant de transmettre au script les identifiants choisis en arguments (25 maximum). Le script recalcule le plan, ignore les références TMDb multiples et crée un lot dans le journal. Vérifiez le lot dans Jellyfin avant le suivant. Le retour arrière peut recréer les dossiers sources vides. Les versions multiples restent disponibles dans « Films · comparer les versions ».
