@@ -1,7 +1,7 @@
-## Jellyfin Organizer 2.5.0
+## Jellyfin Organizer 2.6.0
 
-Dans Rapports, lancez une nouvelle analyse et sélectionnez les caches ou les annexes orphelines à isoler. La page affiche la progression et propose de restaurer les fichiers. Les vidéos et les téléchargements restent protégés.
+Le catalogue est désormais lu par pages, y compris au-delà de 10 000 entrées. Le plugin détecte les réponses incomplètes ou répétées.
 
-Les rapports de plus de 30 jours peuvent être archivés et restaurés. Le plus récent de chaque type reste visible.
+Dans Rangement, choisissez **Séries · rangement groupé** pour simuler les déplacements et consulter les exclusions. Après confirmation, un journal est créé par série. Une seule réindexation est demandée après les déplacements. La vérification des identités et des historiques précède le nettoyage des dossiers vides.
 
-Le retour arrière recrée les anciens dossiers des épisodes si nécessaire. Les contrôles des fiches NFO préservent les fins de ligne originales.
+Consultez **Séries · dernier bilan** pour retrouver la progression et reprendre le traitement après une interruption. Une interruption au milieu des déplacements nécessite un contrôle manuel du journal. Les traitements externes lancés avant cette version conservent leur propre suivi.

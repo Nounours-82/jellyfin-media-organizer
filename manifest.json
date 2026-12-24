@@ -6,8 +6,16 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.5.0.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.6.0.0/plugin/logo.png",
     "versions": [
+      {
+        "version": "2.6.0.0",
+        "changelog": "## Jellyfin Organizer 2.6.0\n\nLe catalogue est désormais lu par pages, y compris au-delà de 10 000 entrées. Le plugin détecte les réponses incomplètes ou répétées.\n\nDans Rangement, choisissez **Séries · rangement groupé** pour simuler les déplacements et consulter les exclusions. Après confirmation, un journal est créé par série. Une seule réindexation est demandée après les déplacements. La vérification des identités et des historiques précède le nettoyage des dossiers vides.\n\nConsultez **Séries · dernier bilan** pour retrouver la progression et reprendre le traitement après une interruption. Une interruption au milieu des déplacements nécessite un contrôle manuel du journal. Les traitements externes lancés avant cette version conservent leur propre suivi.",
+        "targetAbi": "12.4.1.0",
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.6.0.0/Jellyfin.Plugin.Organizer_2.6.0.0.zip",
+        "checksum": "ac96196788c001b5bfaac9fa95ae6351",
+        "timestamp": "2026-12-24T08:32:44Z"
+      },
       {
         "version": "2.5.0.0",
         "changelog": "## Jellyfin Organizer 2.5.0\n\nDans Rapports, lancez une nouvelle analyse et sélectionnez les caches ou les annexes orphelines à isoler. La page affiche la progression et propose de restaurer les fichiers. Les vidéos et les téléchargements restent protégés.\n\nLes rapports de plus de 30 jours peuvent être archivés et restaurés. Le plus récent de chaque type reste visible.\n\nLe retour arrière recrée les anciens dossiers des épisodes si nécessaire. Les contrôles des fiches NFO préservent les fins de ligne originales.",
