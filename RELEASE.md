@@ -1,7 +1,5 @@
-## Jellyfin Organizer 2.13.0
+## Jellyfin Organizer 2.14.0
 
-Dans Rapports, filtrez par catégorie et sélectionnez plusieurs signalements à ignorer ou à traiter. Le bouton **Conserver la meilleure qualité** propose une version de référence et inclut les films déjà classés correspondant au même identifiant TMDb.
+Dans Suivi, lancez une indexation rapide sur une bibliothèque vidéo active ou sur toute la médiathèque. Le pourcentage et la durée restante estimée se mettent à jour pendant l’analyse.
 
-Les différences de pistes et les informations manquantes demandent un choix manuel. Vérifiez le récapitulatif avant de confirmer la quarantaine. Le lot affiche sa progression et recalcule le rapport une fois à la fin.
-
-**Vider la quarantaine** affiche les éléments supprimables, leur taille et les protections avant confirmation. Les archives restent en place. Les versions de films se contrôlent individuellement dans le Journal.
+Organizer reporte l’extraction des aperçus et des images de chapitres aux tâches planifiées Jellyfin et rétablit les réglages après l’analyse, y compris en cas d’annulation. Une reprise de la restauration est prévue au démarrage du serveur.

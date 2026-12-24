@@ -372,6 +372,24 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await click(purge,'Supprimer définitivement les 1 éléments');
     assert.deepEqual(JSON.parse(ops.find(o=>o.url.endsWith('/emptyQuarantine')).data),['9'.repeat(64)]);
     }
+    {
+      const fast={phase:'running',name:'Films',scope:'1'.repeat(32),percent:35,eta:120,updated:Date.now()/1000,
+        libraries:[{id:'1'.repeat(32),name:'Films'}]};
+      context.ApiClient.ajax=async opts=>{
+        if(opts.url.endsWith('/fastScan')) {ops.push(opts);return {};}
+        return {phase:'empty',fast};
+      };
+      await nodes['#orgTrack'].onclick();
+      assert.equal(nodes['#orgFastBar'].value,35);
+      assert(nodes['#orgFastStart'].disabled);
+      assert.match(nodes['#orgFastStatus'].textContent,/2 min/);
+      fast.phase='finished';
+      await nodes['#orgTrackRefresh'].onclick();
+      assert(!nodes['#orgFastStart'].disabled);
+      nodes['#orgFastScope'].value=fast.scope;
+      await nodes['#orgFastStart'].onclick();
+      assert.deepEqual(JSON.parse(ops.at(-1).data),[fast.scope]);
+    }
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

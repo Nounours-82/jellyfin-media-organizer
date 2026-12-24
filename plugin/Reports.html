@@ -105,6 +105,20 @@
           <div class="org-line"><h2 style="flex:1">Suivi des traitements</h2>
             <button type="button" class="raised" id="orgTrackRefresh">Actualiser</button>
           </div>
+          <div class="org-row" id="orgFastPanel">
+            <h3>Indexation rapide</h3>
+            <p class="org-sub">Les chapitres et aperçus Trickplay seront traités par les tâches planifiées. Les réglages de la bibliothèque sont rétablis après l’analyse.</p>
+            <div class="org-line">
+              <label class="org-field">Périmètre
+                <select id="orgFastScope" disabled></select>
+              </label>
+              <button type="button" class="raised button-submit" id="orgFastStart" disabled>Lancer l’indexation rapide</button>
+              <button type="button" class="raised" id="orgFastRestore" hidden>Rétablir les réglages</button>
+            </div>
+            <progress id="orgFastBar" hidden style="width:100%;accent-color:#55dce4" max="100" aria-label="Indexation rapide"></progress>
+            <p id="orgFastStatus" role="status"></p>
+            <p id="orgFastError" class="org-warn" role="alert"></p>
+          </div>
           <p id="orgTrackInfo" role="status"></p>
           <div id="orgTrackBody"></div>
         </section>
@@ -343,6 +357,7 @@
       }
       if (!active || token!==watch) return;
       if (p && p.phase) {
+        if(resume && p.phase==='fastScan') {section('Track');return track();}
         showProgress(p);
         if (resume) {
           joined = true;
@@ -589,22 +604,71 @@
         if(g.issues) add(row,'span',g.issues+' à vérifier','org-warn');
       }
     }
+    let fastRequest=false;
+    function drawFast(d) {
+      const select=el('FastScope'), bar=el('FastBar');
+      const running=['starting','running','restoring'].includes(d.phase);
+      const stale=running && Date.now()/1000-d.updated>100;
+      const activeScan=running && !stale;
+      const previous=select.value;
+      select.replaceChildren();
+      add(select,'option','Toute la médiathèque').value='';
+      for(const lib of d.libraries||[]) add(select,'option',lib.name).value=lib.id;
+      select.value=activeScan?(d.scope||''):(d.libraries?.some(x=>x.id===previous)?previous:'');
+      select.disabled=el('FastStart').disabled=fastRequest || activeScan || !d.libraries?.length || !!d.pendingRestore;
+      el('FastRestore').hidden=activeScan || !d.pendingRestore;
+      bar.hidden=!running && d.phase!=='finished';
+      if(d.percent==null) bar.removeAttribute('value');
+      else bar.value=d.percent;
+      const labels={starting:'Préparation',running:'Analyse en cours',finished:'Terminée',idle:'Bibliothèque de nouveau au repos',
+        cancelled:'Annulée',interrupted:'Interrompue',restoring:'Restauration des réglages',restoreFailed:'Réglages à rétablir',
+        failed:'Échec de l’analyse',unconfirmed:'Fin non confirmée par Jellyfin',timeout:'Délai de surveillance dépassé'};
+      const clock=s=>Math.floor(s/60)+' min '+Math.floor(s%60)+' s';
+      el('FastStatus').textContent=d.unavailable?'État indisponible':!d.phase?'Choisissez une bibliothèque pour limiter l’analyse.':
+        [d.name,stale?'Suivi interrompu':labels[d.phase],d.percent!=null?d.percent.toLocaleString('fr-FR')+' %':'',
+         d.elapsed!=null?clock(d.elapsed):'',d.eta && activeScan?'Estimation restante · '+clock(d.eta):'',
+         !d.pendingRestore && !running?'Réglages rétablis':''].filter(Boolean).join(' · ');
+      return activeScan;
+    }
+    async function fastAction(restore) {
+      if(fastRequest || busy) return;
+      const key=el('FastScope').value;
+      fastRequest=true;
+      el('FastStart').disabled=el('FastScope').disabled=true;
+      el('FastError').textContent='';
+      el('FastStatus').textContent=restore?'Restauration en cours…':'Démarrage…';
+      const operation=request(restore?'fastRestore':'fastScan',restore||!key?[]:[key]);
+      const tick=setTimeout(()=>{if(active && !el('Tracking').hidden && fastRequest) track();},1500);
+      try {
+        const d=await operation;
+        if(d.error) el('FastError').textContent=d.error;
+      } catch {el('FastError').textContent='Réponse interrompue. Vérifiez le suivi avant de relancer.';}
+      finally {
+        clearTimeout(tick);
+        fastRequest=false;
+        if(active && !el('Tracking').hidden) await track();
+      }
+    }
+    el('FastStart').onclick=()=>fastAction(false);
+    el('FastRestore').onclick=()=>fastAction(true);
     async function track() {
       leaveTracking();
       const token=trackGeneration;
+      let interval=fastRequest?5000:60000;
       el('TrackRefresh').disabled=true;
       el('TrackInfo').textContent='Lecture du suivi…';
       try {
         const d=await request('tracking',[]);
         if(token!==trackGeneration || !active) return;
         if(!d || d.error || !d.phase) throw new Error();
+        if(drawFast(d.fast||{})) interval=5000;
         drawTracking(d);
       } catch {
         if(token===trackGeneration) el('TrackInfo').textContent='Relevé indisponible. Les dernières valeurs affichées peuvent être anciennes.';
       } finally {
         if(token===trackGeneration && active) {
           el('TrackRefresh').disabled=false;
-          trackTimer=setTimeout(track,60000);
+          trackTimer=setTimeout(track,interval);
         }
       }
     }

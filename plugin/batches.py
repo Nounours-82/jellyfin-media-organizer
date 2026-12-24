@@ -662,8 +662,16 @@ def quarantine(action, ids, jobs, *, prepared=None):
 
 def handle(action, ids):
     if action=="tracking":
-        import tracking
-        return tracking.dashboard()
+        import tracking, fast_scan
+        dashboard = tracking.dashboard()
+        try:
+            dashboard["fast"] = fast_scan.status()
+        except (OSError,ValueError,RuntimeError):
+            dashboard["fast"] = {"unavailable":True}
+        return dashboard
+    if action in ("fastScan","fastRestore"):
+        import fast_scan
+        return fast_scan.run(ids) if action=="fastScan" else fast_scan.recover()
     import maintenance
     if action in maintenance.ACTIONS:
         return maintenance.handle(action, ids)

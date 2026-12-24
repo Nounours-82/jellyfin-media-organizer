@@ -7,16 +7,44 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("2.13.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.14.0.0")]
 namespace Jellyfin.Plugin.Organizer;
 
 public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration { }
 
-public sealed class Plugin(
-    MediaBrowser.Common.Configuration.IApplicationPaths paths,
-    MediaBrowser.Model.Serialization.IXmlSerializer serializer)
-    : BasePlugin<Configuration>(paths, serializer), MediaBrowser.Model.Plugins.IHasWebPages
+public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugins.IHasWebPages
 {
+    public Plugin(MediaBrowser.Common.Configuration.IApplicationPaths paths,
+                  MediaBrowser.Model.Serialization.IXmlSerializer serializer) : base(paths, serializer)
+    {
+        if (File.Exists(PendingScan)) _ = RecoverScanAsync();
+    }
+
+    private const string PendingScan = "/var/lib/jellyfin/organizer/fast-restore.json";
+
+    private static async Task RecoverScanAsync()
+    {
+        // Wait for the local API after an interrupted server process.
+        for (int attempt = 0; attempt < 12 && File.Exists(PendingScan); attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            if (!File.Exists(PendingScan)) return;
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo("/usr/bin/python3") {
+                    UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
+                    ArgumentList = { "-I", "-B", Script("batches.py"), "fastRestore" }
+                });
+                process.StandardInput.WriteLine("[]");
+                process.StandardInput.Close();
+                await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+                await process.WaitForExitAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex) { Console.Error.WriteLine("Organizer scan recovery failed " + ex.Message); }
+        }
+        if (File.Exists(PendingScan)) Console.Error.WriteLine("Organizer scan recovery pending");
+    }
+
     public IEnumerable<MediaBrowser.Model.Plugins.PluginPageInfo> GetPages()
     {
         yield return new()

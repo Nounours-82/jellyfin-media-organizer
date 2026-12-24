@@ -297,6 +297,14 @@ Le test ne démarre aucun serveur et ne modifie aucune médiathèque. Avant une
 migration vers Jellyfin 13, validez encore l'installation, les appels HTTP,
 les droits et un cycle de rangement sur un serveur de test avec des copies.
 
+### Indexation rapide
+
+Dans **Suivi → Indexation rapide**, sélectionnez une bibliothèque de films ou de séries active pour limiter le travail, ou choisissez toute la médiathèque pour lancer la tâche générale Jellyfin. Le plugin attend que le serveur soit libre avant le démarrage. Il ne modifie ni les limites de parallélisme du serveur ni les horaires des tâches planifiées.
+
+Pendant l’analyse, Organizer désactive temporairement l’extraction des images de chapitres et des aperçus Trickplay des bibliothèques vidéo concernées. Configurez les tâches d’extraction dans Jellyfin pour le traitement différé. Le suivi indique le pourcentage fourni par Jellyfin et calcule une durée restante approximative après 30 secondes. Une analyse ciblée indique le retour au repos de la bibliothèque, sans certifier le résultat fichier par fichier.
+
+En fin d’analyse ou en cas d’annulation, les réglages sauvegardés sont rétablis. Une interruption brutale laisse un fichier privé `fast-restore.json` que le plugin reprend au démarrage. Le bouton **Rétablir les réglages** dans Suivi permet de réessayer après une indisponibilité de l’API.
+
 ### Suivi des traitements
 
 L’onglet **Suivi** présente le dernier traitement groupé de films ou de séries et les migrations externes compatibles. Il distingue les déplacements, les identités reconnues et les validations complètes. Les lots en attente affichent leurs fiches prêtes, incomplètes ou à contrôler.

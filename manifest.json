@@ -6,8 +6,16 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.13.0.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.14.0.0/plugin/logo.png",
     "versions": [
+      {
+        "version": "2.14.0.0",
+        "changelog": "## Jellyfin Organizer 2.14.0\n\nDans Suivi, lancez une indexation rapide sur une bibliothèque vidéo active ou sur toute la médiathèque. Le pourcentage et la durée restante estimée se mettent à jour pendant l’analyse.\n\nOrganizer reporte l’extraction des aperçus et des images de chapitres aux tâches planifiées Jellyfin et rétablit les réglages après l’analyse, y compris en cas d’annulation. Une reprise de la restauration est prévue au démarrage du serveur.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.14.0.0/Jellyfin.Plugin.Organizer_2.14.0.0.zip",
+        "checksum": "5140cacffe1eeffc6b82d6713602d1cb",
+        "timestamp": "2026-12-24T13:33:38Z"
+      },
       {
         "version": "2.13.0.0",
         "changelog": "## Jellyfin Organizer 2.13.0\n\nDans Rapports, filtrez par catégorie et sélectionnez plusieurs signalements à ignorer ou à traiter. Le bouton **Conserver la meilleure qualité** propose une version de référence et inclut les films déjà classés correspondant au même identifiant TMDb.\n\nLes différences de pistes et les informations manquantes demandent un choix manuel. Vérifiez le récapitulatif avant de confirmer la quarantaine. Le lot affiche sa progression et recalcule le rapport une fois à la fin.\n\n**Vider la quarantaine** affiche les éléments supprimables, leur taille et les protections avant confirmation. Les archives restent en place. Les versions de films se contrôlent individuellement dans le Journal.",
