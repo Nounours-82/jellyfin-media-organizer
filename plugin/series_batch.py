@@ -7,6 +7,7 @@ from collections import Counter
 
 import batches as b
 import cleanup_series
+import bulk_scan
 import workflows as w
 
 ACTIONS = ("seriesPreview", "seriesRun", "seriesStatus")
@@ -39,7 +40,8 @@ def preview():
 
 
 def summary(state):
-    return dict(phase=state["phase"], total=state["total"], moved=state["moved"],
+    return dict(missingPreviews=sum(g.get("missingPreviews", 0) for g in state["groups"]),
+                previewMessage=state.get("previewMessage", ""), phase=state["phase"], total=state["total"], moved=state["moved"],
                 verified=state["verified"], token=state["token"], issues=state["issues"],
                 removed=len(state["removed"]), excluded=Counter(x["reason"] for x in state["excluded"]),
                 groups=[dict(name=g["name"], count=len(g["ids"]), job=g.get("job"),
@@ -60,6 +62,7 @@ def reconcile(state, jobs):
         j = journal(g["job"])
         b.require(sorted(r["id"] for r in j["rows"]) == g["ids"], "Journal incohérent")
         b.require(j["state"] in ("pending", "verified"), "Lot interrompu ou annulé. Consultez le journal.")
+        g["missingPreviews"] = len(j.get("deferredTrickplay", []))
         g["verified"] = j["state"] == "verified"
     recount(state)
 
@@ -106,7 +109,8 @@ def verify(state):
                 issues.append(str(err))
                 continue
             b.idle()
-            w.finish(job, "verify", index=index)
+            bulk_scan.verify(job, index)
+            group["missingPreviews"] = len(job.get("deferredTrickplay", []))
             group["verified"] = True
             recount(state)
     state["issues"] = issues
@@ -147,6 +151,13 @@ def handle(action, ids, jobs):
         state.update(phase="moving", run=uuid.uuid4().hex)
     b.require(ids==[state["token"]], "Traitement différent")
     reconcile(state, jobs)
+    b.idle()
+    with bulk_scan.lightweight(b.ROOT/"Serie"):
+        result = process(state)
+    return bulk_scan.complete(result, b.STATE/"series-batch.json")
+
+
+def process(state):
     original = b.progress
     def global_progress(phase, *args, **kwargs):
         original("seriesRun", state["moved"]+state["verified"], 2*state["total"],

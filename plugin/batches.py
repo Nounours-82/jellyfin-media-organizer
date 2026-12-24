@@ -22,11 +22,14 @@ def require(ok, message):
         raise RuntimeError(str(message))
 
 
-def api(path, method="GET"):
+def api(path, method="GET", data=None):
     client = org.JellyfinApiClient("http://127.0.0.1:8096",
         org.load_kv_file("/etc/jellyfin/organizer/api.env")["JELLYFIN_API_KEY"],
         auth_strategy=org.JellyfinApiClient.AUTH_AUTHORIZATION_HEADER)
     req = client._build_request(path)
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+        req.data = json.dumps(data).encode()
     req.method = method
     with urllib.request.urlopen(req, timeout=30) as res:
         return json.loads(res.read() or b"null")

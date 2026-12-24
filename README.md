@@ -255,6 +255,18 @@ Dans **Rangement → Films · rangement groupé**, consultez les chemins propos�
 
 Le plugin sauvegarde les historiques, les coffrets et les fiches avant de déplacer les fichiers. Il demande une seule réindexation de Films puis contrôle les identités avant de retirer les anciens dossiers vides. **Films · dernier bilan** permet de reprendre une vérification incomplète. Le journal permet le retour arrière.
 
+Pendant la réindexation groupée des films et des séries, Organizer suspend
+l’extraction des images de chapitres et des aperçus Trickplay pour la bibliothèque
+concernée. Les réglages sont rétablis à la sortie, y compris en cas d’erreur.
+Après un arrêt brutal, le prochain traitement groupé récupère les réglages
+sauvegardés dans `scan-restore.json`.
+
+Si un dossier `.trickplay` a disparu après son déplacement, le journal conserve
+son chemin. Les vidéos et les autres annexes restent obligatoires. Après validation
+du lot entier, Organizer demande la génération globale Trickplay à Jellyfin.
+Le bilan indique si un lancement manuel est nécessaire. La demande ne garantit
+pas que Jellyfin a déjà recréé tous les aperçus.
+
 ### Suivi des traitements
 
 L’onglet **Suivi** présente le dernier traitement groupé de films ou de séries et les migrations externes compatibles. Il distingue les déplacements, les identités reconnues et les validations complètes. Les lots en attente affichent leurs fiches prêtes, incomplètes ou à contrôler.

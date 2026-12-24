@@ -5,6 +5,7 @@ from pathlib import Path
 
 import batches as b
 import normalize
+import bulk_scan
 import workflows as w
 
 
@@ -40,12 +41,20 @@ def complete(state, job):
         except OSError:
             continue
         state["removed"].append(str(p))
+    state["missingPreviews"] = len(job.get("deferredTrickplay", []))
     state.update(phase="finished", verified=len(job["rows"]), issue="")
     w.private_write(state_path(), state)
     return state
 
 
 def verify(state, job):
+    b.idle()
+    with bulk_scan.lightweight(normalize.ROOT):
+        result = check(state, job)
+    return bulk_scan.complete(result, state_path())
+
+
+def check(state, job):
     if job["state"]=="verified":
         return complete(state, job)
     b.require(job["state"]=="pending", "Consultez le journal pour ce lot")
@@ -71,7 +80,7 @@ def verify(state, job):
         w.private_write(state_path(),state)
         b.progress("filmsVerify", state["verified"], count, state["issue"])
         if not issues:
-            w.finish(job,"verify",index=index)
+            bulk_scan.verify(job, index)
             return complete(state,job)
         if attempt<59:
             time.sleep(10)

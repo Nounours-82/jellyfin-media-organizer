@@ -764,6 +764,7 @@
             action(list,'Simuler le rangement',()=>operate('filmsPreview'));
             return;
           }
+          if(d.missingPreviews) add(list,'p',d.missingPreviews+' aperçus absents · '+(d.previewMessage||'Régénération après validation du lot complet.'),'org-warn');
           const preview=d.phase==='preview', total=d.changes.length;
           const ready=d.excluded.filter(x=>x.reason==='Déjà rangé').length;
           const skipped=d.excluded.length-ready;
@@ -787,6 +788,7 @@
           }
         } else if (op==='seriesPreview'||op==='seriesRun'||op==='seriesStatus') {
           if(d.phase==='empty') {msg('Aucun traitement groupé enregistré.');return;}
+          if(d.missingPreviews) add(list,'p',d.missingPreviews+' aperçus absents · '+(d.previewMessage||'Régénération après validation du lot complet.'),'org-warn');
           const preview=d.phase==='preview', finished=d.phase==='finished';
           msg((preview?'Simulation':finished?'Traitement terminé':'Traitement à reprendre')+' · '+d.moved+' déplacés · '+d.verified+' vérifiés sur '+d.total+' · '+d.removed+' dossiers vides retirés');
           if(!finished && d.total) action(list,preview?'Lancer le rangement groupé':'Reprendre le traitement',()=>operate('seriesRun',[d.token],
