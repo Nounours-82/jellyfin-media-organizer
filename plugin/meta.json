@@ -3,7 +3,7 @@
   "guid": "da35bd4b-e35d-4c10-8f72-5dc31af89e31",
   "version": "2.11.0.0",
   "imagePath": "logo.png",
-  "targetAbi": "12.4.1.0",
+  "targetAbi": "12.4.0.0",
   "category": "General",
   "description": "Analysez les fichiers orphelins depuis Rapports et restaurez les éléments isolés. Prévisualisez le classement des films et des séries, puis renommez les vidéos et leurs annexes par lots. Conservez les fiches NFO, vérifiez les historiques et les coffrets, et isolez les doublons après confirmation. Préparation du serveur requise sous Linux avec Python 3.10+, un montage /mnt/media et une clé API locale. Consultez le guide sur GitHub avant l’installation.",
   "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
