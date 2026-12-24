@@ -106,6 +106,8 @@
               <label class="org-field">Bibliothèque et traitement
                 <select id="orgMode">
                   <option value="" selected>Choisir une bibliothèque et un traitement…</option>
+                  <option value="seriesPreview">Séries · rangement groupé</option>
+                  <option value="seriesStatus">Séries · dernier bilan</option>
                   <option value="plan">Films · rangement simple</option>
                   <option value="advanced">Films · historiques, coffrets et identification</option>
                   <option value="versions">Films · comparer les versions</option>
@@ -225,7 +227,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -591,7 +593,7 @@
       stopWatch();
       el('Availability').hidden=true;
       blocked=false;
-      const tracked = ['apply','migrate','undo','verify'].includes(op);
+      const tracked = ['seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
       showProgress({phase:op});
       if (tracked) {
         el('Progress').scrollIntoView?.({block:'center'});
@@ -623,7 +625,16 @@
           } else msg(d.error || d.Error);
           return;
         }
-        if (op==='quality') {
+        if (op==='seriesPreview'||op==='seriesRun'||op==='seriesStatus') {
+          if(d.phase==='empty') {msg('Aucun traitement groupé enregistré.');return;}
+          const preview=d.phase==='preview', finished=d.phase==='finished';
+          msg((preview?'Simulation':finished?'Traitement terminé':'Traitement à reprendre')+' · '+d.moved+' déplacés · '+d.verified+' vérifiés sur '+d.total+' · '+d.removed+' dossiers vides retirés');
+          if(!finished && d.total) action(list,preview?'Lancer le rangement groupé':'Reprendre le traitement',()=>operate('seriesRun',[d.token],
+            'Ranger les épisodes éligibles de '+d.groups.length+' séries avec sauvegarde, puis réindexer et vérifier les historiques ? Certains chemins resteront indisponibles pendant le rangement.'));
+          for(const [reason,n] of Object.entries(d.excluded)) add(list,'p',reason+' · '+n);
+          for(const issue of d.issues) add(list,'p',issue,'org-warn');
+          for(const g of d.groups) add(list,'div',g.name+' · '+g.count+' épisodes · '+(g.verified?'Vérifié':g.job?'À vérifier':'À déplacer'),'org-row');
+        } else if (op==='quality') {
           compareQuality(d);
         } else if (op==='shows') {
           const select=el('Show');

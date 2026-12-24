@@ -243,6 +243,12 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     context.window.confirm=()=>true;
     await nodes['#orgIsolateMedia'].onclick();
     assert.deepEqual(JSON.parse(ops.find(o=>o.url.endsWith('/isolateMedia')).data),['a'.repeat(64)]);
+    context.ApiClient.ajax=async()=>({phase:'preview',moved:0,verified:0,total:2,removed:0,
+        excluded:{},issues:[],groups:[{name:'Series',count:2}],token:'a'.repeat(64)});
+    nodes['#orgMode'].value='seriesPreview';
+    await nodes['#orgMode'].onchange();
+    assert(nodes['#orgMessage'].textContent.includes('Simulation'));
+    assert(nodes['#orgMessage'].textContent.includes('sur 2'));
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

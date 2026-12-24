@@ -39,9 +39,27 @@ QUERY = "?Recursive=true&IncludeItemTypes=Movie&CollapseBoxSetItems=false&Limit=
 
 
 def items(path):
-    result = api(path)
-    require(len(result["Items"]) == result["TotalRecordCount"], "Résultats Jellyfin incomplets")
-    return result["Items"]
+    """Fetch complete collections, refusing inconsistent pages before planning."""
+    from urllib.parse import parse_qsl, urlencode
+    endpoint, _, query = path.partition("?")
+    params = [(k, v) for k, v in parse_qsl(query, keep_blank_values=True)
+              if k.lower() not in ("startindex", "limit")]
+    output, seen = [], set()
+    total = None
+    while total is None or len(output) < total:
+        url = endpoint+"?"+urlencode(params+[("StartIndex", len(output)), ("Limit", 2000)])
+        data = api(url)
+        page = data["Items"]
+        if total is None:
+            total = data["TotalRecordCount"]
+        require(data["TotalRecordCount"] == total and len(output)+len(page) <= total
+                and (page or not total), "Résultats Jellyfin incomplets")
+        for item in page:
+            key = item.get("PlaylistItemId") or item.get("Id")
+            require(key and key not in seen, "Élément répété dans les résultats Jellyfin")
+            seen.add(key)
+        output.extend(page)
+    return output
 
 
 def catalog():
@@ -334,7 +352,7 @@ def restore(job):
     save(job)
 
 
-def execute(rows, snapshots=None, metadata=None):
+def execute(rows, snapshots=None, metadata=None, *, registered=None):
     job = dict(id=uuid.uuid4().hex, date=time.time(), rows=rows, created={}, state="moving")
     if snapshots is not None:
         job.update(snapshots=snapshots, existing={})
@@ -343,6 +361,8 @@ def execute(rows, snapshots=None, metadata=None):
     for source, target, _ in steps(job):
         require(not os.path.lexists(target), "Destination occupée : "+str(target))
     save(job)
+    if registered:
+        registered(job)
     total = sum(len(row["files"]) for row in rows)
     films = 0
     progress("folders", count=len(rows))
@@ -636,6 +656,9 @@ def handle(action, ids):
         return maintenance.handle(action, ids)
     jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
                   key=lambda j: -j["date"])
+    if action in ("seriesPreview", "seriesRun", "seriesStatus"):
+        import series_batch
+        return series_batch.handle(action, ids, jobs)
     if action == "indexing":
         import workflows
         job = next((j for j in jobs if j["state"] in ("pending","returning") and not j.get("kind")), None)
