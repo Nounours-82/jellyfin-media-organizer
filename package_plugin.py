@@ -18,7 +18,7 @@ def build(dll):
     dest.mkdir(exist_ok=True)
     archive = dest / f"Jellyfin.Plugin.Organizer_{version}.zip"
     files = [dll, ROOT / "jellyfin_organizer.py", plugin / "logo.png",
-             *(plugin / name for name in ("batches.py", "workflows.py", "maintenance.py", "cleanup_series.py", "series_batch.py", "run.py"))]
+             *(plugin / name for name in ("batches.py", "workflows.py", "maintenance.py", "cleanup_series.py", "series_batch.py", "normalize.py", "films_batch.py", "run.py"))]
     if dll.name != "Jellyfin.Plugin.Organizer.dll" or dll.read_bytes()[:2] != b"MZ":
         raise ValueError("DLL Organizer attendue")
     with zipfile.ZipFile(archive, "w") as out:

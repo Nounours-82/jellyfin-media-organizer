@@ -656,6 +656,9 @@ def handle(action, ids):
         return maintenance.handle(action, ids)
     jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
                   key=lambda j: -j["date"])
+    if action in ("filmsPreview", "filmsRun", "filmsStatus"):
+        import films_batch
+        return films_batch.handle(action, ids, jobs)
     if action in ("seriesPreview", "seriesRun", "seriesStatus"):
         import series_batch
         return series_batch.handle(action, ids, jobs)
@@ -742,7 +745,7 @@ if __name__ == "__main__":
     try:
         require(ROOT.is_mount(), "Montage NAS absent")
         with (STATE/"operation.lock").open("a") as lock:
-            if sys.argv[1] != "indexing":
+            if sys.argv[1] not in ("indexing", "filmsPreview", "filmsStatus"):
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:

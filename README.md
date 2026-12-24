@@ -248,3 +248,9 @@ Une fois les déplacements terminés, Organizer demande une analyse récursive d
 Les erreurs de connexion temporaires entraînent de nouvelles tentatives pendant la même exécution. Si le serveur redémarre ou que les vérifications restent incomplètes, ouvrez **Séries · dernier bilan** et choisissez **Reprendre le traitement**. Un lot interrompu au milieu des déplacements nécessite un contrôle manuel dans le journal. Le bilan détaillé est enregistré dans le répertoire d’état sous le nom `series-summary-<identifiant>.json`.
 
 Le client interroge les listes Jellyfin par pages de 2 000 entrées au maximum et avance du nombre de résultats reçus. Une page répétée, vide avant la fin ou dont le total change interrompt la lecture pour éviter de travailler sur un catalogue incomplet.
+
+### Rangement groupé de Films
+
+Dans **Rangement → Films · rangement groupé**, consultez les chemins proposés, les films déjà rangés et les exclusions. **Ranger tous les films éligibles** traite en une seule opération les films indexés à la racine de Films et dans ses sous-dossiers directs. Les versions multiples restent intactes. Les titres sans identifiant TMDb, les fiches protégées et les chemins ambigus sont écartés.
+
+Le plugin sauvegarde les historiques, les coffrets et les fiches avant de déplacer les fichiers. Il demande une seule réindexation de Films puis contrôle les identités avant de retirer les anciens dossiers vides. **Films · dernier bilan** permet de reprendre une vérification incomplète. Le journal permet le retour arrière.

@@ -106,6 +106,8 @@
               <label class="org-field">Bibliothèque et traitement
                 <select id="orgMode">
                   <option value="" selected>Choisir une bibliothèque et un traitement…</option>
+                  <option value="filmsPreview">Films · rangement groupé</option>
+                  <option value="filmsStatus">Films · dernier bilan</option>
                   <option value="seriesPreview">Séries · rangement groupé</option>
                   <option value="seriesStatus">Séries · dernier bilan</option>
                   <option value="plan">Films · rangement simple</option>
@@ -227,7 +229,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -593,7 +595,7 @@
       stopWatch();
       el('Availability').hidden=true;
       blocked=false;
-      const tracked = ['seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
+      const tracked = ['filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
       showProgress({phase:op});
       if (tracked) {
         el('Progress').scrollIntoView?.({block:'center'});
@@ -625,7 +627,34 @@
           } else msg(d.error || d.Error);
           return;
         }
-        if (op==='seriesPreview'||op==='seriesRun'||op==='seriesStatus') {
+        if (['filmsPreview','filmsStatus','filmsRun'].includes(op)) {
+          if(d.phase==='empty') {
+            msg('Aucun rangement groupé de films enregistré.');
+            action(list,'Simuler le rangement',()=>operate('filmsPreview'));
+            return;
+          }
+          const preview=d.phase==='preview', total=d.changes.length;
+          const ready=d.excluded.filter(x=>x.reason==='Déjà rangé').length;
+          const skipped=d.excluded.length-ready;
+          const title=preview?(total?'Simulation':'Aucun film à déplacer'):d.phase==='finished'?'Rangement terminé':d.phase==='restored'?'Lot restauré':'Vérification en attente';
+          msg(title+' · '+ready+' déjà rangés · '+skipped+' à examiner · '+(preview?total+' à déplacer':d.verified+' / '+total+' fiches reconnues · '+d.removed.length+' dossiers vides retirés'));
+          if(preview && total) action(list,'Ranger tous les films éligibles',()=>operate('filmsRun',[d.token],
+            'Sauvegarder et ranger les '+total+' films indiqués, avec leurs annexes, puis réindexer et vérifier les historiques ? Les versions multiples restent intactes.'));
+          if(['refresh','indexing'].includes(d.phase)) action(list,'Reprendre la vérification',()=>operate('filmsRun',[d.job]));
+          if(d.job) action(list,'Consulter le journal',()=>operate('history'));
+          if(d.issue) add(list,'p',d.issue,'org-warn');
+          if(d.excluded.some(x=>x.reason.startsWith('Versions multiples'))) action(list,'Comparer les versions',()=>operate('versions'));
+          for(const change of d.changes) {
+            const row=add(list,'div','','org-row');
+            add(row,'div',change.source);
+            add(row,'b','→ '+change.target);
+          }
+          for(const x of d.excluded.filter(x=>x.reason!=='Déjà rangé')) {
+            const row=add(list,'div','','org-row');
+            add(row,'b',x.reason);
+            add(row,'div',x.path);
+          }
+        } else if (op==='seriesPreview'||op==='seriesRun'||op==='seriesStatus') {
           if(d.phase==='empty') {msg('Aucun traitement groupé enregistré.');return;}
           const preview=d.phase==='preview', finished=d.phase==='finished';
           msg((preview?'Simulation':finished?'Traitement terminé':'Traitement à reprendre')+' · '+d.moved+' déplacés · '+d.verified+' vérifiés sur '+d.total+' · '+d.removed+' dossiers vides retirés');

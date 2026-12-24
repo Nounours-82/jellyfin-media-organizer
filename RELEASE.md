@@ -1,7 +1,5 @@
-## Jellyfin Organizer 2.6.0
+## Jellyfin Organizer 2.7.0
 
-Le catalogue est désormais lu par pages, y compris au-delà de 10 000 entrées. Le plugin détecte les réponses incomplètes ou répétées.
+Dans **Rangement → Films · rangement groupé**, consultez les chemins proposés, les films déjà rangés et les exclusions. **Ranger tous les films éligibles** traite en une seule opération les films indexés à la racine de Films et dans ses sous-dossiers directs. Les versions multiples restent intactes. Les titres sans identifiant TMDb, les fiches protégées et les chemins ambigus sont écartés.
 
-Dans Rangement, choisissez **Séries · rangement groupé** pour simuler les déplacements et consulter les exclusions. Après confirmation, un journal est créé par série. Une seule réindexation est demandée après les déplacements. La vérification des identités et des historiques précède le nettoyage des dossiers vides.
-
-Consultez **Séries · dernier bilan** pour retrouver la progression et reprendre le traitement après une interruption. Une interruption au milieu des déplacements nécessite un contrôle manuel du journal. Les traitements externes lancés avant cette version conservent leur propre suivi.
+Le plugin sauvegarde les historiques, les coffrets et les fiches avant de déplacer les fichiers. Il demande une seule réindexation de Films puis contrôle les identités avant de retirer les anciens dossiers vides. **Films · dernier bilan** permet de reprendre une vérification incomplète. Le journal permet le retour arrière.
