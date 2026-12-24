@@ -238,3 +238,13 @@ Dans **Rapports**, lancez **Nouvelle analyse**. Actualiser recharge les résulta
 **Isoler les caches** traite les caches du filtre après confirmation. **Tout cocher** sélectionne les résultats éligibles du filtre, y compris les pages suivantes. Les sélections persistent entre les filtres. Un lot accepte jusqu’à 500 éléments. Les fichiers temporaires, les vidéos et les éléments de moins de sept jours restent protégés. Les illustrations et les aperçus orphelins demandent une sélection explicite.
 
 Après une mise en quarantaine ou une restauration, une nouvelle analyse est enregistrée. **Restaurer** refuse tout écrasement. Les archives conservent les rapports de plus de 30 jours hors de la liste avec leurs fichiers Markdown. Le dernier rapport de chaque type reste disponible. La quarantaine et les archives ne libèrent pas d’espace disque.
+
+### Premier rangement des séries
+
+Dans **Rangement → Séries · rangement groupé**, consultez les nombres par série et les motifs d’exclusion. La simulation ne déplace rien. Après confirmation, Organizer vérifie à nouveau les fichiers, sauvegarde les données utilisateur et les fiches, puis crée un lot par série. Pendant cette phase, des vidéos peuvent être temporairement indisponibles dans Jellyfin. Évitez les analyses concurrentes.
+
+Une fois les déplacements terminés, Organizer demande une analyse récursive de la bibliothèque Séries. La progression compte deux étapes par épisode (déplacement puis vérification). Le nettoyage des anciens dossiers vides attend la validation complète. Les journaux individuels restent disponibles pour le retour arrière.
+
+Les erreurs de connexion temporaires entraînent de nouvelles tentatives pendant la même exécution. Si le serveur redémarre ou que les vérifications restent incomplètes, ouvrez **Séries · dernier bilan** et choisissez **Reprendre le traitement**. Un lot interrompu au milieu des déplacements nécessite un contrôle manuel dans le journal. Le bilan détaillé est enregistré dans le répertoire d’état sous le nom `series-summary-<identifiant>.json`.
+
+Le client interroge les listes Jellyfin par pages de 2 000 entrées au maximum et avance du nombre de résultats reçus. Une page répétée, vide avant la fin ou dont le total change interrompt la lecture pour éviter de travailler sur un catalogue incomplet.

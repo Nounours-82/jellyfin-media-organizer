@@ -695,7 +695,7 @@ def recover_missing(job):
         b.progress("metadata",n,len(todo),m["Name"])
 
 
-def finish(job, action):
+def finish(job, action, index=None):
     reverse = job["state"]=="returning"
     require(job["state"] in ("pending","verified","returning","moving","restoring"),"Lot fermé")
     if action=="undo" and job["state"] in ("moving","restoring"):
@@ -718,7 +718,7 @@ def finish(job, action):
     else:
         if action=="verify":
             recover_missing(job)
-        resolve(job,reverse)
+        resolve(job,reverse,index)
     if action=="undo":
         require(not reverse,"Retour déjà effectué")
         latest=snapshot(job["rows"],True)

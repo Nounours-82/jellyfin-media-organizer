@@ -45,6 +45,7 @@ public sealed class ReportsController : ControllerBase
         if (operation is not ("plan" or "apply" or "history" or "verify" or "undo" or "indexing"
             or "copies" or "isolate" or "restore" or "purge" or "advanced" or "versions" or "quality" or "prefer"
             or "episodes" or "shows" or "anime" or "lookup" or "assign" or "migrate"
+            or "seriesPreview" or "seriesRun" or "seriesStatus"
             or "inspectMedia" or "maintenanceLog" or "isolateMedia" or "recoverMedia" or "archiveReports"
             or "reviewVersion" or "discardVersion")
             || ids == null || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 100)
