@@ -271,6 +271,23 @@ def progress(phase, done=0, total=0, title="", films=0, count=0):
             pass
 
 
+def episode_parents(row):
+    if row.get("workflow") != "episodes" or row.get("library") != "Serie":
+        return []
+    series = Path(row["target"]).parent
+    folder = Path(row["source"]).parent
+    if (series.parent != ROOT/"Serie" or not series.is_dir() or series.resolve() != series
+            or not folder.is_relative_to(series) or folder.resolve() != folder):
+        return []
+    result = []
+    for part in folder.relative_to(series).parts:
+        if part.startswith((".", "@", "#")) or part.lower() in ("extras", "trailers", "bonus"):
+            return []
+        series = series / part
+        result.append(series)
+    return result
+
+
 def restore(job):
     for row in job["rows"]:
         if row.get("workflow") == "normalize":
@@ -296,6 +313,10 @@ def restore(job):
             require(stamp(path)==signature, "Fiche locale modifiée : "+name)
     job["state"] = "restoring"
     save(job)
+    for row in job["rows"]:
+        for folder in episode_parents(row):
+            if not folder.exists():
+                folder.mkdir()
     for n, args in enumerate(reversed(reverse), 1):
         relocate(*args)
         progress("restore", n, len(reverse), args[0].parent.name)
@@ -610,6 +631,9 @@ def quarantine(action, ids, jobs):
 
 
 def handle(action, ids):
+    import maintenance
+    if action in maintenance.ACTIONS:
+        return maintenance.handle(action, ids)
     jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
                   key=lambda j: -j["date"])
     if action == "indexing":
@@ -696,7 +720,10 @@ if __name__ == "__main__":
         require(ROOT.is_mount(), "Montage NAS absent")
         with (STATE/"operation.lock").open("a") as lock:
             if sys.argv[1] != "indexing":
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise RuntimeError("Rangement en cours. Attendez la fin du traitement avant la maintenance.")
             action = sys.argv[1]
             args = json.load(sys.stdin)
             if action in ("apply", "migrate"):

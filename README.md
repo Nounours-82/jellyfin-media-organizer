@@ -230,3 +230,11 @@ Conserver les journaux privés dans `/var/lib/jellyfin/organizer`. Ils contienne
 Le script administrateur `plugin/normalize.py` utilise les modules de la même révision que le plugin. Exécutez-le avec le compte de service Jellyfin et la configuration habituelle du serveur. Sans argument, il affiche les identifiants du plan, les chemins actuels et les destinations proposées pour la racine de Films et ses sous-dossiers directs.
 
 Contrôlez les correspondances TMDb avant de transmettre au script les identifiants choisis en arguments (25 maximum). Le script recalcule le plan, ignore les références TMDb multiples et crée un lot dans le journal. Vérifiez le lot dans Jellyfin avant le suivant. Le retour arrière peut recréer les dossiers sources vides. Les versions multiples restent disponibles dans « Films · comparer les versions ».
+
+### Maintenance depuis Rapports
+
+Dans **Rapports**, lancez **Nouvelle analyse**. Actualiser recharge les résultats enregistrés. Les anciens rapports restent consultables. Seule une analyse de maintenance propose des cases à cocher. Le serveur recalcule les associations et compare les signatures avant chaque lot.
+
+**Isoler les caches** traite les caches du filtre après confirmation. **Tout cocher** sélectionne les résultats éligibles du filtre, y compris les pages suivantes. Les sélections persistent entre les filtres. Un lot accepte jusqu’à 500 éléments. Les fichiers temporaires, les vidéos et les éléments de moins de sept jours restent protégés. Les illustrations et les aperçus orphelins demandent une sélection explicite.
+
+Après une mise en quarantaine ou une restauration, une nouvelle analyse est enregistrée. **Restaurer** refuse tout écrasement. Les archives conservent les rapports de plus de 30 jours hors de la liste avec leurs fichiers Markdown. Le dernier rapport de chaque type reste disponible. La quarantaine et les archives ne libèrent pas d’espace disque.

@@ -32,6 +32,26 @@ class WorkflowTests(unittest.TestCase):
         self.addCleanup(p.stop)
         return p.start()
 
+    def test_empty_episode_directories(self):
+        import cleanup_series
+        nested = self.base/"old"/"nested"
+        nested.mkdir(parents=True)
+        for ep in self.eps:
+            p = Path(ep["Path"])
+            ep["Path"] = str(p.rename(nested/p.name))
+        extra = nested.parent/".keep"
+        extra.touch()
+        rows = w.season_plan("abc")
+        job = b.execute(rows, [])
+        job["state"] = "verified"
+        b.save(job)
+        state = dict(phase="finished", jobs=[job["id"]])
+        self.assertEqual(cleanup_series.cleanup(state), [str(nested)])
+        self.assertTrue(extra.exists())
+        self.assertTrue(self.base.is_dir())
+        b.restore(job)
+        self.assertEqual(len(list(nested.glob("*.mkv"))), 3)
+
     def test_existing_season_roundtrip(self):
         season=self.base/"Saison 01"
         season.mkdir()

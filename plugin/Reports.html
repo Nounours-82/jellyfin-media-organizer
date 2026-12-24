@@ -156,7 +156,23 @@
           <div id="orgList"></div>
         </section>
         <section id="orgReports" hidden>
-        <p>Rapports en lecture seule · Les dates sont affichées en heure locale.</p>
+        <div class="org-row">
+          <div class="org-line">
+            <strong>Maintenance de la médiathèque</strong>
+            <button type="button" class="raised button-submit" id="orgInspect">Nouvelle analyse</button>
+            <button type="button" class="raised" id="orgArchive" disabled>Archiver les anciens rapports</button>
+          </div>
+          <p class="org-sub">Seuls les caches, illustrations et aperçus orphelins de 7 jours ou plus sont sélectionnables. Les vidéos et téléchargements restent protégés.</p>
+          <div id="orgMaintenanceMsg" role="status"></div>
+          <progress id="orgMaintenanceBar" hidden aria-label="Progression de la maintenance" style="width:100%;accent-color:#55dce4"></progress>
+          <div id="orgReversals"></div>
+        </div>
+        <div class="org-line" id="orgMaintenanceTools" hidden>
+          <button type="button" class="raised" id="orgAuto">Isoler les caches</button>
+          <button type="button" class="raised" id="orgCheckMedia">Tout cocher</button>
+          <button type="button" class="raised" id="orgClearMedia">Décocher</button>
+          <button type="button" class="raised button-submit" id="orgIsolateMedia" disabled>Mettre en quarantaine</button>
+        </div>
         <div class="org-line">
           <label class="org-field">Historique des analyses
             <select is="emby-select" class="emby-select" id="orgHistory"></select>
@@ -702,7 +718,7 @@
     el('Replan').onclick = reload;
     el('Mode').onchange=()=>{selected.clear(); return el('Mode').value?operate(el('Mode').value):chooseMode();};
     el('Show').onchange=()=>{selected.clear(); return el('Show').value ? operate('episodes',[el('Show').value]) : operate('shows');};
-    el('ShowReports').onclick = () => { if (!busy) { section('ShowReports'); load(true); } };
+    el('ShowReports').onclick = () => { if (!busy) { section('ShowReports'); maintenanceMsg(''); load(true); reversalList(); } };
     el('Jobs').onclick = () => operate('history');
     el('Copies').onclick = () => operate('copies');
     el('Apply').onclick = () => {
@@ -719,14 +735,106 @@
       return ({'scan':'Inventaire et API','api-check':'Diagnostic API','dry-run':'Simulation','cleanup':'Nettoyage'}[kind] || kind)
         + ' · ' + date.toLocaleString('fr-FR');
     }
+    const picked = new Set();
+    const maintenanceMsg = text => { el('MaintenanceMsg').textContent=text; };
+    function updatePicked() {
+      const button=el('IsolateMedia');
+      button.disabled=!picked.size || picked.size>500 || busy;
+      button.textContent='Mettre en quarantaine · '+picked.size;
+      if(picked.size>500) maintenanceMsg('Sélectionnez 500 éléments au maximum.');
+    }
+    function filteredMedia() {
+      const q=search.value.trim().toLowerCase();
+      return (report?.review||[]).filter(r=>r.maintenanceId && (r.reason+' '+r.path).toLowerCase().includes(q));
+    }
+    async function reversalList() {
+      const target=el('Reversals');
+      target.replaceChildren();
+      el('Archive').disabled=true;
+      try {
+        const d=await request('maintenanceLog',[]);
+        if(d.error) return maintenanceMsg(d.error);
+        el('Archive').disabled=!d.archives;
+        el('Archive').textContent='Archiver les rapports de plus de 30 jours · '+d.archives;
+        for(const j of d.jobs||[]) {
+          const line=add(target,'div','','org-line');
+          const title=(j.archive?'Archives':'Quarantaine')+' · '+new Date(j.date*1000).toLocaleString('fr-FR')+' · '+j.count+' élément(s)';
+          add(line,'span',title+(j.state==='isolated'?'':' · opération interrompue'));
+          action(line,'Restaurer',()=>maintain('recoverMedia',[j.id],title+' — Restaurer les fichiers à leur emplacement initial ?'));
+        }
+      } catch { maintenanceMsg('Historique de maintenance indisponible.'); }
+    }
+    async function maintain(op,ids=[],question='') {
+      if(busy || (question && !window.confirm(question))) return;
+      busy=true;
+      const bar=el('MaintenanceBar');
+      bar.hidden=false;
+      bar.removeAttribute('value');
+      const labels={inspectMedia:'Analyse de la médiathèque',isolateMedia:'Mise en quarantaine',recoverMedia:'Restauration',archiveReports:'Archivage'};
+      maintenanceMsg(labels[op]+'…');
+      const token=++seq;
+      const pollMaintenance=async()=>{
+        if(token!==seq || !busy || !active) return;
+        try {
+          const p=await ApiClient.getJSON(ApiClient.getUrl('Organizer/Reports/progress'));
+          if(token!==seq || !busy) return;
+          if(p.total) {bar.max=p.total;bar.value=p.done;}
+          else bar.removeAttribute('value');
+          maintenanceMsg((labels[p.phase]||labels[op])+(p.total?' · '+p.done+' / '+p.total:'…'));
+        } catch {}
+        if(token===seq && busy) setTimeout(pollMaintenance,500);
+      };
+      const controls=[...el('Reports').querySelectorAll('button,select,input'),...el('Actions').querySelectorAll('button')];
+      const disabled=controls.map(n=>n.disabled);
+      controls.forEach(n=>n.disabled=true);
+      setTimeout(pollMaintenance,300);
+      let result;
+      try {
+        result=await request(op,ids);
+        maintenanceMsg(result.error || result.message || 'Opération terminée');
+      } catch { maintenanceMsg('Réponse indisponible. Vérifiez la quarantaine avant de réessayer.'); }
+      finally {
+        ++seq;
+        bar.hidden=true;
+        controls.forEach((n,i)=>n.disabled=disabled[i]);
+        busy=false;
+      }
+      if(active) {
+        if(result && !result.error) await load(true,result.name);
+        await reversalList();
+      }
+    }
+    el('Inspect').onclick=()=>maintain('inspectMedia');
+    el('Archive').onclick=()=>maintain('archiveReports',[],'Archiver les rapports de plus de 30 jours et leurs fichiers Markdown ? Le plus récent de chaque type sera conservé.');
+    el('CheckMedia').onclick=()=>{filteredMedia().forEach(r=>picked.add(r.maintenanceId));render();};
+    el('ClearMedia').onclick=()=>{picked.clear();render();};
+    el('Auto').onclick=()=>{
+      const ids=filteredMedia().filter(r=>r.automatic).map(r=>r.maintenanceId);
+      if(!ids.length || ids.length>500) return maintenanceMsg('Filtrez entre 1 et 500 caches éligibles.');
+      return maintain('isolateMedia',ids,'Isoler les '+ids.length+' caches du filtre puis relancer l’analyse ?');
+    };
+    el('IsolateMedia').onclick=()=>maintain('isolateMedia',[...picked],'Mettre les '+picked.size+' éléments sélectionnés en quarantaine puis relancer l’analyse ?');
     function render() {
+      updatePicked();
       const q = search.value.trim().toLowerCase();
-      const matches = rows.filter(row => row.join(' ').toLowerCase().includes(q));
+      const matches = rows.filter(row => row.slice(0,2).join(' ').toLowerCase().includes(q));
       el('Rows').replaceChildren();
-      for (const [title, body] of matches.slice(0,limit)) {
+      for (const [title, body, item] of matches.slice(0,limit)) {
         const row = add(el('Rows'),'div','','org-row');
         add(row,'b',title);
         add(row,'div',body);
+        if(item?.maintenanceId) {
+          const choice=add(row,'label','','org-line');
+          const box=add(choice,'input','');
+          box.type='checkbox';
+          box.checked=picked.has(item.maintenanceId);
+          box.onchange=()=>{if(box.checked) picked.add(item.maintenanceId);else picked.delete(item.maintenanceId);updatePicked();};
+          add(choice,'span',item.automatic?'Cache · correction automatique disponible':'À examiner avant mise en quarantaine');
+        } else if(item) {
+          if(title.startsWith('Versions possibles')) action(row,'Comparer les versions',()=>{el('Mode').value='versions';return el('Mode').onchange();});
+          else if(title.startsWith('Doublons')) action(row,'Examiner les copies',()=>operate('copies'));
+          else add(row,'small',item.protected || (title.includes('temporaire')?'Téléchargement protégé':'Lecture seule · lancez une nouvelle analyse'));
+        }
       }
       el('Status').textContent = Math.min(limit,matches.length) + ' sur ' + matches.length;
       el('More').hidden = limit >= matches.length;
@@ -743,8 +851,9 @@
       if (d.review) {
         stat('À examiner',d.review.length);
         stat('Erreurs',d.errors.length);
-        el('Note').textContent = 'Vérifier les associations et les téléchargements actifs. Aucun fichier supprimé.';
-        for (const r of d.review) rows.push([r.reason,r.path]);
+        el('Note').textContent = 'Les rapports sont des instantanés. Lancez une nouvelle analyse pour actualiser les actions disponibles.';
+        for (const r of d.review) rows.push([r.reason,r.path,r]);
+        el("MaintenanceTools").hidden=!d.review.some(r=>r.maintenanceId);
       } else if (d.moves) {
         stat('Déplacements proposés',d.moves.length);
         stat('Collisions',d.collisions.length);
@@ -768,7 +877,9 @@
       }
       render();
     }
-    async function load(refresh) {
+    async function load(refresh,preferred) {
+      picked.clear();
+      el("MaintenanceTools").hidden=true;
       const id = ++seq;
       save.disabled = true;
       report = null;
@@ -785,6 +896,7 @@
           if (id !== seq) return;
           history.replaceChildren();
           for (const name of names) history.add(new Option(label(name),name));
+          if(preferred && names.includes(preferred)) history.value=preferred;
         }
         if (!history.value) {
           el('Status').textContent = 'Aucun rapport disponible.';
@@ -808,7 +920,7 @@
       setTimeout(() => URL.revokeObjectURL(link.href),30000);
     };
     history.onchange = () => load(false);
-    el('Refresh').onclick = () => load(true);
+    el('Refresh').onclick = () => {load(true);reversalList();};
     search.oninput = () => { if (report) { limit = 60; render(); } };
     el('More').onclick = () => { limit += 60; render(); };
     page.addEventListener('pageshow',() => {

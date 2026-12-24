@@ -6,6 +6,7 @@ const html = fs.readFileSync(__dirname + '/Reports.html', 'utf8');
 const nodes = {};
 class Element {
     constructor() { this.value = ''; this.children = []; this.style = {}; }
+    add(option) { this.appendChild(option); this.value ||= option.value; }
     appendChild(n) { n.parent=this; this.children.push(n); }
     remove() { this.parent.children=this.parent.children.filter(c=>c!==this); }
     insertBefore(n,before) {
@@ -222,5 +223,26 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(grid.children[1],unchanged);
     assert.equal(grid.children[0].orgId,'updated');
     assert(grid.children[0].children.some(c=>c.textContent.includes('TMDb 42')));
+    const ops=[];
+    context.Option=function(label,value){this.value=value;};
+    const filename='cleanup-20261224T120000Z.json';
+    const review=[{reason:'Cache système',path:'/Films/Thumbs.db',maintenanceId:'a'.repeat(64),automatic:true},
+      {reason:'Fichier temporaire',path:'/Films/test.part'},
+      {reason:'Illustration',path:'/Films/test.jpg',maintenanceId:'b'.repeat(64)}];
+    context.ApiClient.getJSON=async url=>url==='Organizer/Reports'?[filename]:{review,errors:[]};
+    context.ApiClient.ajax=async opts=>{ops.push(opts);return {jobs:[],archives:0};};
+    nodes['#orgHistory'].value=filename;
+    nodes['#orgShowReports'].onclick();
+    await new Promise(resolve=>setImmediate(resolve));
+    nodes['#orgCheckMedia'].onclick();
+    assert.equal(nodes['#orgIsolateMedia'].textContent,'Mettre en quarantaine · 2');
+    nodes['#orgClearMedia'].onclick();
+    assert(nodes['#orgIsolateMedia'].disabled);
+    nodes['#orgSearch'].value='Thumbs';
+    nodes['#orgCheckMedia'].onclick();
+    context.window.confirm=()=>true;
+    await nodes['#orgIsolateMedia'].onclick();
+    assert.deepEqual(JSON.parse(ops.find(o=>o.url.endsWith('/isolateMedia')).data),['a'.repeat(64)]);
+    console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();
