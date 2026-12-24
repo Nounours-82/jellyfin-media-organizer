@@ -19,7 +19,7 @@
         #organizerReportsPage .org-wrap button.button-submit:hover:not(:disabled){background:#a3f3fb}
         #organizerReportsPage .org-wrap :focus-visible{outline:2px solid #aebeff;outline-offset:3px}
         #organizerReportsPage #orgActions{gap:4px;padding:4px;border-radius:13px;background:#070e19;border:1px solid #28354b}
-        #organizerReportsPage #orgActions button{flex:1;background:none;color:var(--muted);white-space:nowrap;min-width:0}
+        #organizerReportsPage #orgActions button{flex:1 1 88px;background:none;color:var(--muted);white-space:nowrap;min-width:0}
         #organizerReportsPage #orgActions button:hover,#organizerReportsPage #orgActions button[aria-pressed=true]{color:var(--accent);background:#1b2c40}
         #organizerReportsPage .org-card{padding:14px 18px;background:#172337;border:1px solid #263650;border-radius:13px;flex:1;min-width:0;font-size:13px;color:var(--muted)}
         #organizerReportsPage .org-card strong{display:block;color:#fff;font-size:26px;font-variant-numeric:tabular-nums}
@@ -97,9 +97,17 @@
         <nav class="org-line" id="orgActions" aria-label="Sections de Jellyfin Organizer">
           <button type="button" id="orgPlan" aria-pressed="true">Rangement</button>
           <button type="button" id="orgCopies">Doublons</button>
+          <button type="button" id="orgTrack">Suivi</button>
           <button type="button" id="orgJobs">Journal</button>
           <button type="button" id="orgShowReports">Rapports</button>
         </nav>
+        <section id="orgTracking" hidden>
+          <div class="org-line"><h2 style="flex:1">Suivi des traitements</h2>
+            <button type="button" class="raised" id="orgTrackRefresh">Actualiser</button>
+          </div>
+          <p id="orgTrackInfo" role="status"></p>
+          <div id="orgTrackBody"></div>
+        </section>
         <section id="orgWork">
           <div id="orgModes">
             <div class="org-line" style="margin-top:16px">
@@ -501,11 +509,89 @@
         }
       }
     }
+    let trackTimer,trackGeneration=0;
+    function leaveTracking() {
+      ++trackGeneration;
+      if(trackTimer!=null) clearTimeout(trackTimer);
+      trackTimer=null;
+    }
+    function drawTracking(d) {
+      const area=el('TrackBody');
+      area.replaceChildren();
+      const info=el('TrackInfo');
+      if(d.phase==='empty') {info.textContent='Aucun traitement groupé enregistré.';return;}
+      const fmt=n=>n.toLocaleString('fr-FR');
+      const clock=n=>new Date(n*1000).toLocaleTimeString('fr-FR');
+      const stage={moving:'Déplacement',snapshot:'Sauvegarde',moved:'Déplacements enregistrés',refresh:'Actualisation',
+        waiting:'En attente',reconnecting:'Reconnexion',verifying:'Vérification',verified:'Lot vérifié',indexing:'Indexation',
+        stopped:'Interrompu',finished:'Terminé',restored:'Restauré'}[d.phase]||d.phase;
+      info.textContent=d.library+' · '+stage+' · Journal mis à jour à '+clock(d.updated);
+      const panel=add(area,'div','','org-row');
+      function meter(name,n,color) {
+        const line=add(panel,'div','','org-line');
+        add(line,'b',name).style.flex='1';
+        add(line,'strong',fmt(n)+' / '+fmt(d.total)+' · '+(d.total?100*n/d.total:0).toFixed(1)+' %');
+        const bar=add(panel,'progress','');
+        bar.max=d.total||1;bar.value=n;
+        bar.setAttribute('aria-label',name);
+        bar.style.cssText='width:100%;margin:7px 0 15px;accent-color:'+color;
+      }
+      meter('Fichiers déplacés',d.moved,'#55dce4');
+      if(d.ready!=null) meter('Identités reconnues, validations comprises',d.verified+d.ready,'#ad94ff');
+      meter('Validations complètes',d.verified,'#69df9f');
+      if(d.missingPreviews) add(area,'p',d.missingPreviews+' dossiers Trickplay manquants signalés pendant la vérification.','org-warn');
+      if(d.phase==='finished' && d.removed==null) add(area,'p','Nettoyage des dossiers vides en attente.');
+      if(d.error) add(area,'p',d.error,'org-warn');
+      if(d.retry) add(area,'p','Catalogue en cours de mise à jour. Nouveau relevé automatique dans une minute.');
+      if(d.ready!=null) {
+        const cards=add(area,'div','','org-line');
+        for(const [name,n] of [['Prêtes à valider',d.ready],['Incomplètes',d.incomplete],['Identités à vérifier',d.conflicts],['Chemins à vérifier',d.paths]]) {
+          const card=add(cards,'div','','org-card');
+          add(card,'strong',fmt(n));add(card,'span',name);
+        }
+        const rate=d.phase!=='indexing'?'Mesure du débit en pause':d.rate?d.rate.toFixed(1)+' fiches/min':'Débit en cours de mesure';
+        const eta=d.eta?' · Environ '+Math.ceil(d.eta/60)+' min pour les fiches incomplètes, hors validation finale':'';
+        add(area,'p',rate+eta);
+        add(area,'p','Relevé à '+clock(d.sampled)+' · Les historiques sont validés par lot complet.','org-sub');
+      }
+      add(area,'p',d.pending+' lot(s) en attente · Charge système sur 1 min : '+d.load+' · '+d.cores+' processeur(s) logique(s)','org-sub');
+      if(d.removed!=null) add(area,'p',d.removed+' dossiers vides retirés');
+      if(d.series) add(area,'p','Dernière série indiquée par le journal · '+d.series);
+      for(const g of d.groups||[]) {
+        const row=add(area,'div','','org-line org-row');
+        add(row,'b',g.name).style.flex='1';
+        add(row,'span',g.ready+' / '+g.total+' prêts');
+        if(g.issues) add(row,'span',g.issues+' à vérifier','org-warn');
+      }
+    }
+    async function track() {
+      leaveTracking();
+      const token=trackGeneration;
+      el('TrackRefresh').disabled=true;
+      el('TrackInfo').textContent='Lecture du suivi…';
+      try {
+        const d=await request('tracking',[]);
+        if(token!==trackGeneration || !active) return;
+        if(!d || d.error || !d.phase) throw new Error();
+        drawTracking(d);
+      } catch {
+        if(token===trackGeneration) el('TrackInfo').textContent='Relevé indisponible. Les dernières valeurs affichées peuvent être anciennes.';
+      } finally {
+        if(token===trackGeneration && active) {
+          el('TrackRefresh').disabled=false;
+          trackTimer=setTimeout(track,60000);
+        }
+      }
+    }
+    el('TrackRefresh').onclick=track;
+    el('Track').onclick=()=>{stopWatch();section('Track');return track();};
     function section(key) {
-      for (const tab of ['Plan','Jobs','Copies','ShowReports'])
+      if(key!=='Track') leaveTracking();
+      el('Tracking').hidden=key!=='Track';
+      for (const tab of ['Plan','Jobs','Copies','ShowReports','Track'])
         el(tab).setAttribute('aria-pressed',String(tab===key));
       el('Reports').hidden = key!=='ShowReports';
-      el('Work').hidden = key==='ShowReports';
+      el('Work').hidden = key==='ShowReports'||key==='Track';
       el('Modes').hidden = key!=='Plan';
       if (el('Finder').open) el('Finder').close();
       ++searchSeq;
@@ -608,7 +694,7 @@
       el('IdentifyAnime').hidden=op!=='anime';
       el('Summary').hidden = true;
       list.className = '';
-      el('Actions').querySelectorAll('button').forEach(b=>b.disabled=true);
+      el('Actions').querySelectorAll('button').forEach(b=>b.disabled=b!==el('Track'));
       el('FilterBar').hidden = el('Controls').hidden = true;
       list.replaceChildren();
       msg(op==='plan' ? 'Vérification des films et des destinations…' : '');
@@ -725,7 +811,7 @@
         busy = false;
         el('Mode').disabled=el('Show').disabled=false;
         el('Actions').querySelectorAll('button').forEach(b=>b.disabled=false);
-        if (active && !(op==='verify' && success)) {
+        if (active && el('Tracking').hidden && !(op==='verify' && success)) {
           const token=watch;
           timer=setTimeout(()=>indexing(token),500);
         }
@@ -970,7 +1056,7 @@
       stopWatch();
       poll(watch,!busy);
     });
-    page.addEventListener('pagehide',() => { active=false; stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
+    page.addEventListener('pagehide',() => { active=false; leaveTracking(); stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
   })();
   </script>
 </div>

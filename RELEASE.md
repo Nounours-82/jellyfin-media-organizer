@@ -1,5 +1,5 @@
-## Jellyfin Organizer 2.7.0
+## Jellyfin Organizer 2.8.0
 
-Dans **Rangement → Films · rangement groupé**, consultez les chemins proposés, les films déjà rangés et les exclusions. **Ranger tous les films éligibles** traite en une seule opération les films indexés à la racine de Films et dans ses sous-dossiers directs. Les versions multiples restent intactes. Les titres sans identifiant TMDb, les fiches protégées et les chemins ambigus sont écartés.
+L’onglet **Suivi** présente le dernier traitement groupé de films ou de séries et les migrations externes compatibles. Il distingue les déplacements, les identités reconnues et les validations complètes. Les lots en attente affichent leurs fiches prêtes, incomplètes ou à contrôler.
 
-Le plugin sauvegarde les historiques, les coffrets et les fiches avant de déplacer les fichiers. Il demande une seule réindexation de Films puis contrôle les identités avant de retirer les anciens dossiers vides. **Films · dernier bilan** permet de reprendre une vérification incomplète. Le journal permet le retour arrière.
+Le relevé s’actualise chaque minute quand l’onglet est ouvert. Après deux mesures, une estimation indicative couvre les fiches incomplètes, hors validation des historiques. Les relevés sont partagés entre les sessions pour limiter les appels à Jellyfin. Le tableau n’écrit aucune donnée dans la médiathèque.

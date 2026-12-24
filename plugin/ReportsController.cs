@@ -42,7 +42,7 @@ public sealed class ReportsController : ControllerBase
     [HttpPost("operation/{operation}")]
     public async Task<IActionResult> Operate(string operation, [FromBody] string[] ids)
     {
-        if (operation is not ("plan" or "apply" or "history" or "verify" or "undo" or "indexing"
+        if (operation is not ("tracking" or "plan" or "apply" or "history" or "verify" or "undo" or "indexing"
             or "copies" or "isolate" or "restore" or "purge" or "advanced" or "versions" or "quality" or "prefer"
             or "episodes" or "shows" or "anime" or "lookup" or "assign" or "migrate"
             or "filmsPreview" or "filmsRun" or "filmsStatus"
@@ -69,7 +69,7 @@ public sealed class ReportsController : ControllerBase
             }
             if (data.Any(id => !Regex.IsMatch(id, @"\A[a-f0-9]{32,64}\z"))) return BadRequest();
         }
-        bool monitor = operation == "indexing";
+        bool monitor = operation is "indexing" or "tracking";
         if (!monitor && !await OrganizerTask.Gate.WaitAsync(0))
             return Ok(new { error = "Une opération Organizer est en cours." });
         try

@@ -254,6 +254,15 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await nodes['#orgMode'].onchange();
     assert(nodes['#orgMessage'].textContent.includes('Aucun film à déplacer'));
     assert(nodes['#orgMessage'].textContent.includes('1 à examiner'));
+    context.ApiClient.ajax=async()=>({phase:'indexing',library:'Séries',total:100,moved:100,verified:50,ready:20,
+        incomplete:29,conflicts:1,paths:0,load:1.2,cores:4,pending:1,updated:100,sampled:100,rate:2,eta:870});
+    page.pageshow();
+    await nodes['#orgTrack'].onclick();
+    assert.equal(nodes['#orgTracking'].hidden,false);
+    assert(nodes['#orgTrackInfo'].textContent.includes('Indexation'));
+    assert.equal(nodes['#orgTrackBody'].children[0].children[3].value,70);
+    await nodes['#orgPlan'].onclick();
+    assert.equal(nodes['#orgTracking'].hidden,true);
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

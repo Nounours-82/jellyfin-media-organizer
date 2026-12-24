@@ -651,6 +651,9 @@ def quarantine(action, ids, jobs):
 
 
 def handle(action, ids):
+    if action=="tracking":
+        import tracking
+        return tracking.dashboard()
     import maintenance
     if action in maintenance.ACTIONS:
         return maintenance.handle(action, ids)
@@ -745,7 +748,7 @@ if __name__ == "__main__":
     try:
         require(ROOT.is_mount(), "Montage NAS absent")
         with (STATE/"operation.lock").open("a") as lock:
-            if sys.argv[1] not in ("indexing", "filmsPreview", "filmsStatus"):
+            if sys.argv[1] not in ("tracking", "indexing", "filmsPreview", "filmsStatus"):
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
