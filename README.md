@@ -260,3 +260,11 @@ Le plugin sauvegarde les historiques, les coffrets et les fiches avant de dépla
 L’onglet **Suivi** présente le dernier traitement groupé de films ou de séries et les migrations externes compatibles. Il distingue les déplacements, les identités reconnues et les validations complètes. Les lots en attente affichent leurs fiches prêtes, incomplètes ou à contrôler.
 
 Le relevé s’actualise chaque minute quand l’onglet est ouvert. Après deux mesures, une estimation indicative couvre les fiches incomplètes, hors validation des historiques. Les relevés sont partagés entre les sessions pour limiter les appels à Jellyfin. Le tableau n’écrit aucune donnée dans la médiathèque.
+
+### Renommer les séries
+
+Dans **Rangement → Séries · renommer les dossiers et les épisodes**, consultez les chemins et les motifs d’exclusion avant de sélectionner les séries. Exemple de destination : `Titre (2004) [tmdbid-123]/Saison 01/Titre - S01E01.mkv`. Les saisons spéciales portent le numéro 00.
+
+Les séries doivent avoir une année et un identifiant TMDb. Les épisodes doivent déjà se trouver dans des sous-dossiers de saison directs et avoir une numérotation vérifiable. Une collision ou un épisode ambigu exclut la série entière. Une vérification précédente en attente bloque le lancement, mais laisse la simulation accessible.
+
+Chaque série a son propre journal. L’opération renomme les dossiers sur place et conserve les annexes. Une fois la réindexation terminée, vérifiez les lots depuis le journal pour contrôler les identités et restaurer les historiques. Annulez les renommages dans l’ordre inverse des opérations.

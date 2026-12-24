@@ -94,8 +94,9 @@ def assign(key, tmdb):
 
 def shows():
     base = b.ROOT/"Serie"
-    return [dict(id=i["Id"],name=i["Name"],path=i["Path"],providers=i.get("ProviderIds",{}))
-            for i in b.items("/Items?Recursive=true&IncludeItemTypes=Series&Fields=Path,ProviderIds&Limit=10000")
+    return [dict(id=i["Id"],name=i["Name"],path=i["Path"],providers=i.get("ProviderIds") or {},
+                 year=i.get("ProductionYear"),locked=bool(i.get("LockData") or i.get("LockedFields")))
+            for i in b.items("/Items?Recursive=true&IncludeItemTypes=Series&Fields=Path,ProviderIds,LockedFields&Limit=10000")
             if i.get("Path") and Path(i["Path"]).parent==base and Path(i["Path"]).resolve()==Path(i["Path"])]
 
 
@@ -148,7 +149,7 @@ def attach(row, p, dest, siblings):
             files.append([f.name,b.stamp(f)])
     files.append([p.name,b.stamp(p)])
     existing = {x.name.casefold() for x in dest.iterdir()} if dest.exists() else set()
-    require((row.get("workflow")=="normalize" and dest==p.parent) or not any(name.casefold() in existing for name,_ in files), "Destination occupée")
+    require((row.get("workflow") in ("normalize","tree") and dest==p.parent) or not any(name.casefold() in existing for name,_ in files), "Destination occupée")
     row.update(files=files,target=str(dest))
 
 
@@ -601,7 +602,7 @@ def resolve(job, reverse=False, index=None):
         z = str(b.destination(r))
         if reverse:
             a,z = z,a
-        if len(index[z])!=1 or index[a]:
+        if len(index[z])!=1 or (a!=z and index[a]):
             waiting.append(r["label"])
             continue
         i = index[z][0]
@@ -707,7 +708,7 @@ def finish(job, action, index=None):
     for a,z,s in b.steps(job):
         if reverse:
             a,z=z,a
-        require(b.stamp(z)==s and not os.path.lexists(a),"Chemin en conflit : "+str(z))
+        require(b.stamp(z)==s and (a==z or not os.path.lexists(a)),"Chemin en conflit : "+str(z))
     if action=="undo" and not reverse and job["state"]=="pending":
         # A wrong provider match must not prevent return to the original path.
         index=lookup_index(job)
@@ -719,9 +720,23 @@ def finish(job, action, index=None):
         if action=="verify":
             recover_missing(job)
         resolve(job,reverse,index)
+    if job.get("tree"):
+        import series_tree
+        parent = series_tree.parent_id(job,reverse)
+        parents = index if index is not None else lookup_index(job,reverse)
+        for row in job["rows"]:
+            path = row["source"] if reverse else str(b.destination(row))
+            require(len(parents[path])==1 and parents[path][0].get("SeriesId")==parent,"Série différente")
     if action=="undo":
         require(not reverse,"Retour déjà effectué")
         latest=snapshot(job["rows"],True)
+        if job.get("tree"):
+            latest_parent, = snapshot([dict(item=parent,label=job["series"]["name"])])
+            if job["state"]=="verified":
+                job["seriesSnapshot"]=latest_parent
+            else:
+                require(all(not useful(v) or job["seriesSnapshot"]["users"].get(uid)==v
+                            for uid,v in latest_parent["users"].items()),"Historique de série modifié")
         if job["state"]=="verified":
             job["originalSnapshots"]=job["snapshots"]
             job["snapshots"]=latest
@@ -745,6 +760,12 @@ def finish(job, action, index=None):
             restore_user(r["current"],uid,data)
         restore_groups(r["current"],snap["groups"],users[0])
         b.progress("sync",n,len(job["rows"]),r["label"])
+    if job.get("tree"):
+        saved = job["seriesSnapshot"]
+        require(set(users)==set(saved["users"]),"Comptes modifiés")
+        for uid,data in saved["users"].items():
+            restore_user(parent,uid,data)
+        restore_groups(parent,saved["groups"],users[0])
     job["state"]="restored" if reverse else "verified"
     b.save(job)
     return {"message":"Chemins, identités, historiques et coffrets vérifiés."}

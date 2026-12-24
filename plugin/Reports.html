@@ -116,6 +116,7 @@
                   <option value="" selected>Choisir une bibliothèque et un traitement…</option>
                   <option value="filmsPreview">Films · rangement groupé</option>
                   <option value="filmsStatus">Films · dernier bilan</option>
+                  <option value="treePreview">Séries · renommer les dossiers et les épisodes</option>
                   <option value="seriesPreview">Séries · rangement groupé</option>
                   <option value="seriesStatus">Séries · dernier bilan</option>
                   <option value="plan">Films · rangement simple</option>
@@ -237,7 +238,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -681,7 +682,7 @@
       stopWatch();
       el('Availability').hidden=true;
       blocked=false;
-      const tracked = ['filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
+      const tracked = ['treePreview','treeRun','filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
       showProgress({phase:op});
       if (tracked) {
         el('Progress').scrollIntoView?.({block:'center'});
@@ -713,7 +714,51 @@
           } else msg(d.error || d.Error);
           return;
         }
-        if (['filmsPreview','filmsStatus','filmsRun'].includes(op)) {
+        if (op==='treePreview') {
+          const eligible=d.groups.filter(g=>g.token);
+          const chosen=new Set(),boxes=[];
+          msg(eligible.length+' séries éligibles sur '+d.groups.length+' · Aperçu des dossiers, saisons et épisodes. Les annexes associées suivent le nom de la vidéo.');
+          if(d.pending) add(list,'p','Simulation uniquement. Terminez les vérifications en attente dans le journal avant de renommer les dossiers.','org-warn');
+          const line=add(list,'div','','org-line');
+          const pick=action(line,'Tout cocher',()=>{
+            const all=chosen.size===eligible.length;
+            for(const box of boxes){box.checked=!all;box.onchange();}
+          });
+          const run=action(line,'Renommer la sélection',()=> {
+            if(d.pending || !chosen.size || chosen.size>500) return;
+            const size=eligible.filter(g=>chosen.has(g.token)).reduce((n,g)=>n+g.count,0);
+            return operate('treeRun',[...chosen],'Renommer les dossiers de '+chosen.size+' série(s) et leurs saisons, avec '+size+' épisodes et leurs annexes ? Les historiques seront sauvegardés. Après la réindexation, vérifiez les lots dans le journal.');
+          });
+          run.disabled=true;
+          pick.disabled=d.pending || !eligible.length;
+          for(const g of [...eligible,...d.groups.filter(g=>!g.token)]) {
+            const row=add(list,'div','','org-row');
+            const head=add(row,'label','','org-line');
+            if(g.token) {
+              const box=add(head,'input','');
+              box.type='checkbox';
+              box.disabled=d.pending;
+              boxes.push(box);
+              box.onchange=()=>{
+                if(box.checked) chosen.add(g.token);else chosen.delete(g.token);
+                run.disabled=d.pending || !chosen.size || chosen.size>500;
+                run.textContent='Renommer la sélection · '+chosen.size;
+                pick.textContent=chosen.size===eligible.length?'Tout décocher':'Tout cocher';
+              };
+            }
+            add(head,'b',g.source.split('/').pop());
+            if(!g.token){add(row,'div',g.reason,'org-warn');continue;}
+            add(row,'p','→ '+g.target.split('/').pop());
+            const detail=add(row,'details','');
+            add(detail,'summary',g.count+' épisodes · '+g.changes+' renommages · Voir les chemins');
+            detail.ontoggle=()=>{
+              if(!detail.open || detail.children.length>1) return;
+              for(const [a,z] of g.examples) {
+                add(detail,'p',a+' → '+z,'org-sub');
+              }
+            };
+          }
+        } else if (['filmsPreview','filmsStatus','filmsRun'].includes(op)) {
           if(d.phase==='empty') {
             msg('Aucun rangement groupé de films enregistré.');
             action(list,'Simuler le rangement',()=>operate('filmsPreview'));
@@ -804,7 +849,7 @@
       } finally {
         stopWatch();
         if (tracked && success) {
-          const label = {apply:'Déplacements terminés',migrate:'Déplacements terminés',undo:'Chemins restaurés',verify:'Lot vérifié'}[op];
+          const label = {treeRun:'Renommages terminés',apply:'Déplacements terminés',migrate:'Déplacements terminés',undo:'Chemins restaurés',verify:'Lot vérifié'}[op];
           showProgress({phase:label,done:1,total:1});
           el('Detail').textContent = op==='apply' ? ids.length+' film(s) rangé(s) · Réindexation à vérifier dans le journal' : '';
         } else el('Progress').hidden = true;

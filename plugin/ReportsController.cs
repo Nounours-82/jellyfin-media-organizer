@@ -45,12 +45,13 @@ public sealed class ReportsController : ControllerBase
         if (operation is not ("tracking" or "plan" or "apply" or "history" or "verify" or "undo" or "indexing"
             or "copies" or "isolate" or "restore" or "purge" or "advanced" or "versions" or "quality" or "prefer"
             or "episodes" or "shows" or "anime" or "lookup" or "assign" or "migrate"
+            or "treePreview" or "treeRun"
             or "filmsPreview" or "filmsRun" or "filmsStatus"
             or "seriesPreview" or "seriesRun" or "seriesStatus"
             or "inspectMedia" or "maintenanceLog" or "isolateMedia" or "recoverMedia" or "archiveReports"
             or "reviewVersion" or "discardVersion")
             || ids == null || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 100)
-            || ids.Length > (operation == "migrate" ? 27 : operation == "isolateMedia" ? 500 : 25))
+            || ids.Length > (operation == "migrate" ? 27 : (operation == "isolateMedia" || operation == "treeRun") ? 500 : 25))
             return BadRequest();
         if (operation == "lookup" || operation == "assign")
         {
