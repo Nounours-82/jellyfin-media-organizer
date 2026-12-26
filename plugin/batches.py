@@ -444,6 +444,13 @@ def execute(rows, snapshots=None, metadata=None, *, registered=None):
 def refresh(job):
     progress("refresh")
     try:
+        episode_rows = [r for r in job["rows"] if r.get("episode")]
+        scopes = {r.get("scope") for r in episode_rows}
+        tree_root_moved = bool(job.get("tree") and job.get("source") != job.get("target"))
+        if episode_rows and len(scopes) == 1 and None not in scopes and not tree_root_moved:
+            scope, = scopes
+            api("/Items/"+scope+"/Refresh?Recursive=true", "POST")
+            return "Réindexation demandée pour la série concernée."
         needed = {str(ROOT/r["library"]) for r in job["rows"]}
         if any(r.get("episode") for r in job["rows"]):
             needed.add(str(ROOT/"Serie"))

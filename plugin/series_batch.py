@@ -128,9 +128,15 @@ def execute(state):
         move(state)
     if state["phase"] == "refresh":
         b.idle()
-        lib, = [v for v in b.api("/Library/VirtualFolders")
-                if str(b.ROOT/"Serie") in (v.get("Locations") or [])]
-        b.api("/Items/"+lib["ItemId"]+"/Refresh?Recursive=true", "POST")
+        scopes = sorted({g["scope"] for g in state["groups"] if g.get("job") and g.get("scope")})
+        if scopes:
+            for scope in scopes:
+                b.idle()
+                b.api("/Items/"+scope+"/Refresh?Recursive=true", "POST")
+        else:
+            lib, = [v for v in b.api("/Library/VirtualFolders")
+                    if str(b.ROOT/"Serie") in (v.get("Locations") or [])]
+            b.api("/Items/"+lib["ItemId"]+"/Refresh?Recursive=true", "POST")
         state["phase"] = "verifying"
         checkpoint(state)
     verify(state)
