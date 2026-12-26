@@ -120,6 +120,79 @@ class MaintenanceTests(unittest.TestCase):
         self.assertFalse(valid)
         self.assertIn("vidéo finale",report["review"][0]["protected"])
 
+    def test_hub_trailer_decisions_and_recovery(self):
+        copies=[self.base/title/"trailers"/"same.mp4" for title in ("a","b")]
+        for f in copies:
+            f.parent.mkdir(parents=True)
+            f.write_bytes(b"identical")
+        art=copies[0].with_suffix(".trickplay")
+        art.mkdir()
+        (art/"1.jpg").touch()
+        m.publish()
+        group,=b.handle("copies",[])["groups"]
+        self.assertTrue(group["trailer"])
+        self.assertEqual(group["potential"],9)
+        key=group["token"]
+        for state in ("ignored","kept","open"):
+            b.handle("copyChoice",[key,state])
+            self.assertEqual(b.handle("copies",[])["groups"][0]["decision"],state)
+            if state!="open":
+                with self.assertRaises(RuntimeError):
+                    b.handle("copyIsolate",[key,b.identity(str(copies[0]))])
+        with patch.object(m.w,"technical",return_value="1080p"):
+            result=b.handle("copyCompare",[key])
+        choice=result["files"][0]["choice"]
+        with patch.object(b,"refresh",return_value="ok"):
+            b.handle("copyIsolate",[key,choice])
+            self.assertFalse(art.exists())
+            self.assertFalse(copies[0].exists())
+            self.assertTrue(copies[1].exists())
+            self.assertFalse(b.handle("copies",[])["groups"])
+            job,=b.handle("history",[])["jobs"]
+            b.handle("restore",[job["id"]])
+        self.assertTrue(art.is_dir())
+        self.assertEqual(copies[0].read_bytes(),copies[1].read_bytes())
+        copies[1].write_bytes(b"different")
+        with self.assertRaises(RuntimeError):
+            b.handle("copyIsolate",[key,choice])
+
+    def test_hub_collection_archive_and_restore(self):
+        import duplicate_hub as hub
+        root=self.base.parent/"collections"
+        video=self.base/"Film.mkv"
+        video.write_bytes(b"film")
+        boxes=[]
+        for i in ("1","2"):
+            folder=root/(i+" [boxset]")
+            folder.mkdir(parents=True)
+            (folder/"collection.xml").write_text("<Item><TmdbId>42</TmdbId><LockData>false</LockData>"
+                "<Path>"+str(video)+"</Path></Item>")
+            boxes.append(dict(Id=i*32,Name=i,Path=str(folder),ProviderIds={"Tmdb":"42"}))
+        def items(url):
+            return boxes if "BoxSet" in url else [dict(Id="x",Path=str(video),Name="Film")]
+        snap=dict(groups={},users={"user":{"IsFavorite":True}})
+        with patch.object(hub,"COLLECTIONS",root),patch.object(b,"items",side_effect=items),patch.object(
+                hub.w,"accounts",return_value=["user"]),patch.object(hub.w,"snapshot",return_value=[snap]),patch.object(
+                hub,"box_refresh",return_value="ok"):
+            group,=hub.boxes()["groups"]
+            args=[group["token"],boxes[0]["Id"]]
+            with self.assertRaises(RuntimeError):
+                b.handle("boxMerge",args)
+            snap["users"]["user"]={}
+            b.handle("boxMerge",args)
+            self.assertFalse(folder.exists())
+            self.assertTrue(Path(boxes[0]["Path"]).exists())
+            self.assertEqual(video.read_bytes(),b"film")
+            job,=b.handle("history",[])["jobs"]
+            folder.mkdir()
+            with self.assertRaises(RuntimeError):
+                b.handle("boxRestore",[job["id"]])
+            folder.rmdir()
+            b.handle("boxRestore",[job["id"]])
+            self.assertTrue((folder/"collection.xml").exists())
+            (folder/"collection.xml").write_text("<Item/>")
+            self.assertNotIn("token",hub.boxes()["groups"][0])
+
     def test_trailer_comparison(self):
         copies = [self.base/title/"trailers"/"same.mp4" for title in ("a","b")]
         for x in copies:

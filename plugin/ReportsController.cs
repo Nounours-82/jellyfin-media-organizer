@@ -45,7 +45,7 @@ public sealed class ReportsController : ControllerBase
         if (operation is not ("fastScan" or "fastRestore" or "tracking" or "plan" or "apply" or "history" or "verifyAll" or "verify" or "undo" or "indexing"
             or "copies" or "isolate" or "restore" or "purge" or "advanced" or "versions" or "quality" or "prefer"
             or "episodes" or "shows" or "anime" or "lookup" or "assign" or "migrate"
-            or "boxAudit" or "residualMove" or "residualRestore" or "fixNumbers" or "treePreview" or "treeRun"
+            or "copyChoice" or "copyCompare" or "copyIsolate" or "boxMerge" or "boxRestore" or "boxAudit" or "residualMove" or "residualRestore" or "fixNumbers" or "treePreview" or "treeRun"
             or "filmsPreview" or "filmsRun" or "filmsStatus"
             or "seriesPreview" or "seriesRun" or "seriesStatus"
             or "inspectMedia" or "maintenanceLog" or "isolateMedia" or "recoverMedia" or "archiveReports"
@@ -62,6 +62,11 @@ public sealed class ReportsController : ControllerBase
         else
         {
             var data = ids.AsEnumerable();
+            if (operation == "copyChoice")
+            {
+                if (ids.Length != 2 || ids[1] is not ("open" or "kept" or "ignored")) return BadRequest();
+                data = ids.Take(1);
+            }
             if (operation == "migrate")
             {
                 if (ids.Length < 3 || ids[0] is not ("advanced" or "versions" or "anime" or "episodes")

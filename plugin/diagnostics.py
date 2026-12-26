@@ -12,24 +12,8 @@ import workflows as w
 
 
 def box_audit():
-    by_ref = defaultdict(list)
-    for box in b.items("/Items?Recursive=true&IncludeItemTypes=BoxSet&Fields=ProviderIds&Limit=10000"):
-        ref = (box.get("ProviderIds") or {}).get("Tmdb")
-        if ref:
-            by_ref[ref].append(box)
-    uid = w.accounts()[0]
-    groups = []
-    for ref, boxes in by_ref.items():
-        if len(boxes) < 2:
-            continue
-        members, entries = [], []
-        for box in boxes:
-            items = b.items("/Users/"+uid+"/Items?ParentId="+box["Id"]+"&Limit=10000")
-            members.append({x["Id"] for x in items})
-            entries.append(dict(name=box["Name"], titles=sorted(x["Name"] for x in items)))
-        groups.append(dict(ref=ref, boxes=entries, identical=bool(members[0]) and
-                           all(m == members[0] for m in members)))
-    return dict(groups=groups)
+    from duplicate_hub import boxes
+    return boxes()
 
 
 def inventory(path):

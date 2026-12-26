@@ -37,6 +37,8 @@
         #organizerReportsPage #orgSubject{overflow-wrap:anywhere;color:#b1c8df}
         #organizerReportsPage #orgQuery{min-width:min(100%,210px)}
         #organizerReportsPage #orgFilterBar label{display:flex;align-items:center;gap:8px;font-size:14px}
+        #organizerReportsPage .org-duplicates{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line);gap:6px}
+        #organizerReportsPage .org-duplicates button[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
         #organizerReportsPage #orgList{max-height:53vh;overflow:auto;scrollbar-color:#47607d transparent;padding:2px 6px 2px 2px}
         #organizerReportsPage #orgList.org-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;align-items:start}
         #organizerReportsPage .org-row{padding:16px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.5}
@@ -86,7 +88,9 @@
           #organizerReportsPage .org-field,#organizerReportsPage #orgApply{flex:1 0 100%}
           #organizerReportsPage #orgControls button{flex-grow:1}
           #organizerReportsPage .org-symbol{height:36px;width:36px;border-radius:10px}
-          #organizerReportsPage #orgList{max-height:47vh}
+          #organizerReportsPage .org-duplicates{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line);gap:6px}
+        #organizerReportsPage .org-duplicates button[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+        #organizerReportsPage #orgList{max-height:47vh}
         }
       </style>
       <div class="org-wrap">
@@ -276,7 +280,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {boxAudit:'Comparaison des collections',residualMove:'Contrôle du dossier résiduel',residualRestore:'Restauration du dossier',fixNumbers:'Vérification de la numérotation',verifyAll:'Vérification des lots en attente',treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {copyChoice:'Enregistrement du choix',copyVersions:'Comparaison des versions',copyFolders:'Comparaison des dossiers',copyBoxes:'Contrôle des collections',copyIsolate:'Vérification du contenu des copies',boxMerge:'Vérification des collections',boxRestore:'Restauration de la collection',inspectMedia:'Analyse de la médiathèque',boxAudit:'Comparaison des collections',residualMove:'Contrôle du dossier résiduel',residualRestore:'Restauration du dossier',fixNumbers:'Vérification de la numérotation',verifyAll:'Vérification des lots en attente',treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -468,15 +472,107 @@
       if (partial) list.scrollTop=top;
       count();
     }
-    function compareQuality(d) {
+    const duplicatePages={copies:'Fichiers',copyVersions:'Versions HD / 4K',copyBoxes:'Collections',copyFolders:'Dossiers de séries'};
+    const duplicateOps={copyVersions:'quality',copyBoxes:'boxAudit',copyFolders:'treePreview'};
+    function duplicateMenu(active) {
+      list.scrollTop=0;
+      const nav=add(list,'div','','org-line org-duplicates');
+      for(const [key,title] of Object.entries(duplicatePages)) {
+        const button=action(nav,title,()=>operate(key));
+        button.setAttribute('aria-pressed',String(key===active));
+      }
+    }
+    const space=n=>(n<1048576?(n/1024).toFixed(1)+' Kio':n<1073741824?(n/1048576).toFixed(1)+' Mio':(n/1073741824).toFixed(2)+' Gio').replace('.',',');
+    let copyFilter='all';
+    function drawCopies(d) {
+      const groups=d.groups||[];
+      const visible=groups.filter(g=>!g.decision || g.decision==='open');
+      const potential=visible.reduce((sum,g)=>sum+g.potential,0);
+      msg(d.notice||visible.length+' groupes à examiner sur '+groups.length+' · '+space(potential)+' potentiellement récupérables après suppression définitive. La quarantaine ne libère pas d’espace.');
+      const tools=add(list,'div','','org-line');
+      const select=add(tools,'select','');
+      select.title='Filtrer les copies';
+      const filters={all:['À examiner',visible],videos:['Vidéos',visible.filter(g=>!g.trailer)],
+        trailers:['Bandes-annonces',visible.filter(g=>g.trailer)],kept:['Conservés',groups.filter(g=>g.decision==='kept')],
+        ignored:['Ignorés',groups.filter(g=>g.decision==='ignored')]};
+      for(const [key,[name,rows]] of Object.entries(filters)) add(select,'option',name+' · '+rows.length).value=key;
+      select.value=copyFilter;
+      select.onchange=()=>{copyFilter=select.value;list.replaceChildren();duplicateMenu('copies');drawCopies(d);};
+      action(tools,'Relancer l’analyse',()=>operate('inspectMedia',[],'Rechercher les nouvelles copies dans la médiathèque ? Cette analyse peut durer plusieurs minutes.'));
+      if(d.report) add(list,'p',label(d.report)+' · Les choix de conservation et d’ignorance ne déplacent aucun fichier.','org-sub');
+      if(!filters[copyFilter][1].length) add(list,'p','Aucun groupe dans ce filtre.','org-sub');
+      for(const g of filters[copyFilter][1]) {
+        const row=add(list,'article','','org-row');
+        const parts=g.files[0].path.split('/');
+        const title=g.trailer?parts.at(-3).replace(/ - [0-9]+ × [0-9]+ .+$/,''):parts.at(-1);
+        add(row,'b',title);
+        add(row,'p',(g.trailer?'Bande-annonce':'Vidéo')+' · '+g.files.length+' copies · '+space(g.files[0].size)+' par fichier','org-sub');
+        for(const f of g.files) add(row,'p',f.path);
+        if(g.reason) add(row,'p',g.reason,'org-warn');
+        if(!g.token) continue;
+        const buttons=add(row,'div','','org-line');
+        const detail=add(row,'div','');
+        const choose=code=>operate('copyChoice',[g.token,code]);
+        if(g.decision!=='open') {
+          action(buttons,'Remettre à examiner',()=>{copyFilter='all';return choose('open');});
+          continue;
+        }
+        if(!g.reason) {
+          const compare=action(buttons,'Comparer',async()=>{
+            if(busy || compare.disabled) return;
+            compare.disabled=true;
+            detail.replaceChildren();
+            add(detail,'p','Lecture des pistes et des formats…');
+            try {
+              const data=await request('copyCompare',[g.token]);
+              detail.replaceChildren();
+              if(data.error || !data.files) {add(detail,'p',data.error||'Comparaison indisponible','org-warn');return;}
+              for(const f of data.files) {
+                add(detail,'b',f.path);
+                add(detail,'p',f.technical||'Format non disponible','org-sub');
+                if(f.reason) add(detail,'p',f.reason,'org-warn');
+                if(!f.choice) continue;
+                const kept=f.keep||data.files.find(x=>x.path!==f.path).path;
+                const extra=f.annexes?.length?' · '+f.annexes.join(', '):'';
+                action(detail,'Mettre cette copie en quarantaine',()=>operate('copyIsolate',[g.token,f.choice],
+                  'Isoler cette copie et ses annexes ?\n'+f.path+extra+'\n\nConserver sur place :\n'+kept+'\n\nLe contenu sera revérifié. Retour possible depuis le Journal.'));
+              }
+            } catch {detail.replaceChildren();add(detail,'p','Comparaison interrompue. Réessayez.','org-warn');}
+            finally {compare.disabled=false;}
+          });
+        }
+        action(buttons,g.files.length===2?'Conserver les deux':'Tout conserver',()=>choose('kept'));
+        action(buttons,'Ignorer',()=>choose('ignored'));
+      }
+    }
+    function compareQuality(d,hub=false) {
       const paused=d.pending || d.blockers?.length;
       const eligible=d.pairs.filter(p=>p.id);
       msg((d.pending?'Terminez le lot précédent dans le journal. ':d.blockers?.length?d.blockers.join(' · ')+' · ':'')+
           eligible.length+' proposition(s) sur '+d.pairs.length+' groupes. Priorité à la résolution, à durée comparable. Vérifiez le son et les sous-titres avant de confirmer chaque film. La quarantaine est réversible et ne libère pas d’espace.');
-      action(list,'Retour aux versions',()=>operate('versions'));
+      if(!hub) action(list,'Retour aux versions',()=>operate('versions'));
       for (const pair of [...eligible,...d.pairs.filter(p=>!p.id)]) {
         const row=add(list,'article','','org-row');
         add(row,'b',pair.label);
+        if(hub) {
+          const key='organizer:versions:'+JSON.stringify(pair.versions.map(v=>[v.source,v.files]));
+          let saved=false;
+          try { saved=window.localStorage.getItem(key)==='keep'; } catch {}
+          const toggle=action(row,'',()=>{
+            saved=!saved;
+            try {if(saved) window.localStorage.setItem(key,'keep');else window.localStorage.removeItem(key);} catch {}
+            renderChoice();
+          });
+          function renderChoice() {
+            toggle.textContent=saved?'Conservées · réexaminer':'Conserver toutes les versions';
+            for(const child of Array.from(row.children).slice(2)) child.hidden=saved;
+          }
+          if(saved) {toggle.textContent='Conservées · réexaminer';toggle.onclick=()=>{
+            try {window.localStorage.removeItem(key);} catch {}
+            return operate('copyVersions');
+          };continue;}
+          renderChoice();
+        }
         const lines=pair.versions.map((r,i)=>{
           const label=pair.id?(i?'À isoler':'À conserver'):'À examiner';
           const size=r.files.find(f=>f[0]===r.source.split('/').pop())?.[1]?.[2];
@@ -560,6 +656,11 @@
           add(details,'summary',(j.series||j.titles[0])+' · '+j.titles.length+' fiches');
           add(details,'p',j.titles.join(' · '));
         } else add(row,'p',j.titles.join(' · '));
+        if(j.kind==='collection') {
+          if(j.state!=='restored') action(row,'Restaurer la collection',()=>operate('boxRestore',[j.id],
+            'Restaurer la fiche et ses images dans Collections ? Les films ne seront pas déplacés.'));
+          continue;
+        }
         if(j.kind==='residual') {
           if(j.state!=='restored') action(row,'Restaurer le dossier',()=>operate('residualRestore',[j.id],
             'Remettre ce dossier dans la bibliothèque Séries et demander la réindexation ?'));
@@ -801,14 +902,15 @@
       stopWatch();
       el('Availability').hidden=true;
       blocked=false;
-      const tracked = ['verifyAll','treePreview','treeRun','filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
+      const tracked = ['copyFolders','inspectMedia','verifyAll','treePreview','treeRun','filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
       showProgress({phase:op});
       if (tracked) {
         el('Progress').scrollIntoView?.({block:'center'});
         const token = watch;
         timer = setTimeout(()=>poll(token),200);
       }
-      section(planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : op==='copies' ? 'Copies' : 'Jobs');
+      const hub=op in duplicatePages || op==='copyChoice';
+      section(hub?'Copies':planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : 'Jobs');
       library.disabled=el('Mode').disabled=el('Show').disabled=busy;
       el('ShowField').hidden=!['episodes','shows'].includes(op);
       el('IdentifyAnime').hidden=op!=='anime';
@@ -820,7 +922,8 @@
       msg(op==='plan' ? 'Vérification des films et des destinations…' : '');
       let success = false;
       try {
-        const d = await request(op,ids);
+        const d = await request(duplicateOps[op]||op,ids);
+        if(hub) duplicateMenu(op==='copyChoice'?'copies':op);
         if (d.error || d.Error) {
           if (d.blockers?.length && ['apply','migrate'].includes(op)) {
             section('Plan');
@@ -831,11 +934,15 @@
             availability(d.blockers);
             msg('Le lot n’a pas démarré. Votre sélection est conservée.');
           } else msg(d.error || d.Error);
+          if(['boxMerge','boxRestore','copyIsolate','inspectMedia'].includes(op))
+            action(list,'Retour aux doublons',()=>operate(op.startsWith('box')?'copyBoxes':'copies'));
           if(op==='verifyAll') action(list,'Actualiser le journal',()=>operate('history'));
           return;
         }
-        if(op==='boxAudit') {
-          msg(d.groups.length+' références TMDb partagées par plusieurs collections · comparaison en lecture seule');
+        if(op==='copyVersions') {
+          compareQuality(d,true);
+        } else if(op==='boxAudit' || op==='copyBoxes') {
+          msg(d.groups.length+' références TMDb partagées · seules les collections identiques peuvent être regroupées');
           for(const group of d.groups) {
             const row=add(list,'div','','org-row');
             add(row,'b','TMDb '+group.ref+' · '+(group.identical?'Mêmes éléments dans Jellyfin':'Contenu à comparer'));
@@ -843,9 +950,32 @@
               const detail=add(row,'details','');
               add(detail,'summary',box.name+' · '+box.titles.length+' éléments');
               for(const title of box.titles) add(detail,'p',title,'org-sub');
+              if(group.token) {
+                const other=group.boxes.find(x=>x.id!==box.id);
+                action(row,'Conserver « '+box.name+' »',()=>operate('boxMerge',[group.token,box.id],
+                  'Conserver « '+box.name+' » et archiver la fiche « '+other.name+' » avec ses images ? Les films restent en place. Restauration dans le Journal. Une extension automatique peut recréer la collection.'));
+              }
+            }
+            if(group.reason) add(row,'p',group.reason,'org-warn');
+            if(group.token) {
+              const key='organizer:boxes:'+group.token;
+              let keep=false;
+              try {keep=window.localStorage.getItem(key)==='keep';} catch {}
+              const buttons=Array.from(row.children).filter(x=>x.type==='button');
+              const both=action(row,'',()=>{
+                keep=!keep;
+                try {if(keep) window.localStorage.setItem(key,'keep');else window.localStorage.removeItem(key);} catch {}
+                render();
+              });
+              function render() {
+                for(const button of buttons) button.hidden=keep;
+                both.textContent=keep?'Deux collections conservées · réexaminer':'Conserver les deux collections';
+              }
+              render();
             }
           }
-        } else if (op==='treePreview') {
+        } else if (op==='treePreview' || op==='copyFolders') {
+          if(op==='copyFolders') d.groups=d.groups.filter(g=>g.folders);
           const eligible=d.groups.filter(g=>g.token);
           const chosen=new Set(),boxes=[];
           const bar=add(list,'div','','org-line');
@@ -866,11 +996,11 @@
             }
             filter.value=records.some(x=>matches(x,previous))?previous:'Toutes';
             for(const x of records) x.row.hidden=!matches(x,filter.value);
-            line.hidden=!['Toutes','Prêtes'].includes(filter.value);
+            line.hidden=op==='copyFolders'||!['Toutes','Prêtes'].includes(filter.value);
           }
           filter.onchange=updateFilter;
-          action(bar,'Actualiser',()=>operate('treePreview'));
-          msg(eligible.length+' série(s) prête(s) sur '+d.groups.length+' groupes · Les dossiers de même référence sont regroupés.');
+          action(bar,'Actualiser',()=>operate(op));
+          msg(op==='copyFolders'?d.groups.length+' groupes de dossiers à comparer · les épisodes restent en place':eligible.length+' série(s) prête(s) sur '+d.groups.length+' groupes · Les dossiers de même référence sont regroupés.');
           if(d.pending) add(list,'p','Simulation uniquement. Terminez les vérifications en attente dans le journal avant de renommer les dossiers.','org-warn');
           const line=add(list,'div','','org-line');
           const pick=action(line,'Tout cocher',()=>{
@@ -1029,21 +1159,15 @@
         } else if (op==='history' || op==='verifyAll') {
           msg(d.pending ? 'Vérifiez les lots après la fin de la réindexation Jellyfin.' : d.jobs.length ? 'Aucun lot en attente de vérification.' : 'Aucun lot enregistré.');
           journal(d.jobs,d);
-        } else if (op==='copies') {
-          msg('Dernier nettoyage · '+d.copies.length+' copies examinées. Choisissez uniquement la copie à isoler. Purge manuelle après 30 jours.');
-          for (const r of d.copies) {
-            const row = add(list,'div','','org-row');
-            add(row,'b','À isoler · '+r.source);
-            add(row,'p','Conserver · '+r.keep);
-            add(row,'p',r.files.length+' éléments à isoler · '+r.files.map(f=>f[0]).join(', '));
-            if (r.reason) add(row,'span',r.reason);
-            else action(row,'Mettre en quarantaine',()=>operate('isolate',[r.id],'Isoler '+r.source+' ?\nConserver '+r.keep));
-          }
+        } else if (op==='copies'||op==='copyChoice') {
+          drawCopies(d);
         } else {
           success = true;
           if (op==='apply' || op==='migrate') ids.forEach(id=>selected.delete(id));
           msg(d.message + (op==='migrate'?' Ouvrez le journal pour vérifier et restaurer les données.':'') + (['apply','migrate'].includes(op) && selected.size ? ' Après vérification, préparez à nouveau le rangement pour retrouver la suite de la sélection.' : ''));
           action(list,'Consulter le journal',()=>operate('history'));
+          if(['boxMerge','boxRestore','copyIsolate','inspectMedia','prefer'].includes(op))
+            action(list,'Retour aux doublons',()=>operate(op.startsWith('box')?'copyBoxes':op==='prefer'?'copyVersions':'copies'));
           if (['fixNumbers','residualMove','residualRestore'].includes(op)) action(list,'Actualiser les séries',()=>operate('treePreview'));
           if (op==='prefer') action(list,'Comparer les autres films',()=>operate('quality'));
         }
@@ -1052,7 +1176,7 @@
       } finally {
         stopWatch();
         if (tracked && success) {
-          const label = {treeRun:'Renommages terminés',apply:'Déplacements terminés',migrate:'Déplacements terminés',undo:'Chemins restaurés',verify:'Lot vérifié'}[op];
+          const label = {inspectMedia:'Analyse terminée',treeRun:'Renommages terminés',apply:'Déplacements terminés',migrate:'Déplacements terminés',undo:'Chemins restaurés',verify:'Lot vérifié'}[op];
           showProgress({phase:label,done:1,total:1});
           el('Detail').textContent = op==='apply' ? ids.length+' film(s) rangé(s) · Réindexation à vérifier dans le journal' : '';
         } else el('Progress').hidden = true;

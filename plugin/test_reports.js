@@ -307,6 +307,26 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     context.ApiClient.ajax=async()=>({groups:[{ref:'87359',identical:true,boxes:[{name:'Saga',titles:['Film']}]}]});
     await nodes['#orgMode'].onchange();
     assert(nodes['#orgList'].children[0].children[0].textContent.includes('87359'));
+    const copyRow={token:'d'.repeat(64),decision:'open',potential:1000,trailer:true,
+        files:['a','b'].map(x=>({path:'/Films/'+x+'/trailers/test.mp4',size:1000,technical:'1080p',choice:x.repeat(64)}))};
+    context.ApiClient.ajax=async opts=>{
+        if(opts.url.endsWith('/copyCompare')) return copyRow;
+        if(opts.url.endsWith('/copyChoice')) copyRow.decision=JSON.parse(opts.data)[1];
+        return {groups:[copyRow],report:'cleanup-20261226T120000Z.json'};
+    };
+    await nodes['#orgCopies'].onclick();
+    const copyList=nodes['#orgList'];
+    assert.equal(copyList.children[0].children.length,4);
+    const copyButtons=copyList.children.at(-1).children.at(-2);
+    await copyButtons.children[0].onclick();
+    assert(copyList.children.at(-1).children.at(-1).children.some(e=>e.textContent==='1080p'));
+    await copyButtons.children[1].onclick();
+    assert.equal(copyRow.decision,'kept');
+    const copyMenu=copyList.children[1].children[0];
+    copyMenu.value='kept';
+    copyMenu.onchange();
+    await copyList.children.at(-1).children.at(-2).children[0].onclick();
+    assert.equal(copyRow.decision,'open');
     select('d');
     context.ApiClient.ajax=async()=>({rows:[...rows,{...rows[1],id:'cartoon',library:'Dessin Animé'}],limit:25});
     nodes['#orgMode'].value='plan';

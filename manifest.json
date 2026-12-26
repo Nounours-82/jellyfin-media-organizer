@@ -6,15 +6,15 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.16.0.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.17.0.0/plugin/logo.png",
     "versions": [
       {
-        "version": "2.16.0.0",
-        "changelog": "## Jellyfin Organizer 2.16.0\n\nDans Rangement, choisissez Séries puis Renommer les dossiers et les épisodes. Filtrez les anomalies, comparez les dossiers de même référence TMDb et isolez les dossiers résiduels après confirmation. Le Journal permet de les restaurer. Une numérotation compacte telle que S0101 peut être corrigée après examen des fichiers et des annexes. Les épisodes doubles restent à examiner.\n\nDans Films, Comparer les collections en double rapproche les coffrets par référence TMDb et compare les identifiants de leurs éléments sans modifier les collections.\n\nCette version inclut également les contrôles après remontage NFS et les avertissements non bloquants sur les annexes lors de la vérification des lots.",
+        "version": "2.17.0.0",
+        "changelog": "## Jellyfin Organizer 2.17.0\n\nDoublons regroupe les copies par contenu, sépare les bandes-annonces des films et permet de conserver, ignorer ou réexaminer chaque groupe. Comparez les versions HD et 4K ou inspectez les dossiers de séries depuis le même onglet.\n\nPour deux collections TMDb de contenu identique, choisissez la fiche à conserver. Après confirmation, la seconde fiche et ses images sont archivées sans déplacer les films. La restauration est disponible dans le Journal.",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.16.0.0/Jellyfin.Plugin.Organizer_2.16.0.0.zip",
-        "checksum": "c395de97e3f9fdf7f5555a1cfb85fccd",
-        "timestamp": "2026-12-26T17:31:35Z"
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.17.0.0/Jellyfin.Plugin.Organizer_2.17.0.0.zip",
+        "checksum": "bbe6af698fd92d2b8dabf8ad7881e22c",
+        "timestamp": "2026-12-26T17:39:30Z"
       },
       {
         "version": "2.15.0.0",

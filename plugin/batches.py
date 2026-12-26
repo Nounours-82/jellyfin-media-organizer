@@ -873,8 +873,9 @@ def handle(action, ids):
                 "pending":any(j["state"] in ("pending","moving","restoring","returning","isolating") for j in jobs)}
     if action in ("reviewVersion","discardVersion"):
         return discard_version(action,ids,jobs)
-    if action == "copies":
-        return {"copies": copies(catalog())}
+    if action in ("copies","copyCompare","copyChoice","copyIsolate","boxMerge","boxRestore"):
+        import duplicate_hub
+        return duplicate_hub.handle(action, ids, jobs)
     if action in ("isolate", "restore", "purge", "prefer"):
         return quarantine(action, ids, jobs)
     if action in ("plan", "apply"):

@@ -341,4 +341,13 @@ Dépliez les dossiers pour comparer leurs vidéos et bandes-annonces. « Isoler 
 
 Pour S0101 et les autres numéros compacts, contrôlez la liste avant de confirmer. Une réindexation et la vérification du lot dans le Journal suivent le renommage. Vérifiez manuellement les épisodes doubles et les numérotations ambiguës.
 
-Dans **Films → Comparer les collections en double**, les collections de même référence TMDb sont comparées selon les éléments visibles du profil administrateur. Cette consultation ne modifie aucun coffret.
+Dans **Films → Comparer les collections en double**, les collections de même référence TMDb sont comparées selon les éléments visibles du profil administrateur. La comparaison est en lecture seule. La consolidation demande une confirmation.
+
+### Doublons
+
+- **Fichiers** regroupe les copies du dernier rapport par contenu. Relancez l’analyse pour rechercher de nouveaux fichiers. Comparez les formats puis choisissez uniquement la copie à isoler. Les bandes-annonces restent associées à leur film. Les choix « Conserver » et « Ignorer » sont enregistrés sur le serveur pour ce groupe dans Doublons. Les filtres permettent de réexaminer un choix. Le volume estimé exclut les annexes. Une mise en quarantaine ne libère pas d’espace.
+- **Versions HD / 4K** présente les pistes, durées et résolutions disponibles. Le choix de conserver toutes les versions est propre au navigateur.
+- **Collections** compare les identifiants Jellyfin des films et leurs chemins. Pour deux fiches identiques de même référence TMDb, choisissez la fiche à conserver. Après confirmation, Organizer déplace seulement le dossier de métadonnées en double dans la sauvegarde locale du serveur. L’opération peut être bloquée par un favori, une liste de lecture, un verrou ou une différence entre le XML et Jellyfin. Le Journal permet de restaurer le dossier si sa destination est libre. Une tâche automatique peut recréer une fiche. La conservation des deux fiches est mémorisée dans le navigateur.
+- **Dossiers de séries** compare les dossiers par référence TMDb et propose d’isoler les résidus sans épisode.
+
+Les versions, bandes-annonces et copies mises en quarantaine depuis Doublons peuvent être restaurées depuis le Journal.
