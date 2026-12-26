@@ -66,6 +66,7 @@ class FastScanTests(unittest.TestCase):
             self.assertEqual(fast.run([lib["ItemId"]])["phase"],"idle")
         self.assertEqual(len(self.posts),1)
         self.assertTrue(self.posts[0].startswith("/Items/"+lib["ItemId"]+"/Refresh?"))
+        self.assertIn("Recursive=true",self.posts[0])
 
     def test_invalid_or_busy(self):
         for i in ("2","3","4"):

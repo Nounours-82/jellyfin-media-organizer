@@ -596,7 +596,7 @@ def lookup_index(job, reverse=False):
 def resolve(job, reverse=False, index=None):
     if index is None:
         index = lookup_index(job, reverse)
-    waiting, conflict = [], []
+    waiting, conflict, incomplete = [], [], []
     for r in job["rows"]:
         a = r["source"]
         z = str(b.destination(r))
@@ -610,11 +610,16 @@ def resolve(job, reverse=False, index=None):
         if r.get("episode") and not (reverse and r["workflow"]=="anime"):
             if reverse and r.get("compact") and i["Id"]==r["item"]:
                 continue
-            if (i.get("ParentIndexNumber"),i.get("IndexNumber"))!=(r["season"],r["number"]):
+            season, number = i.get("ParentIndexNumber"), i.get("IndexNumber")
+            if ((season is not None and season != r["season"]) or
+                    (number is not None and number != r["number"])):
                 conflict.append(r["label"])
                 continue
-            if r["workflow"]=="episodes" and i.get("SeriesId")!=r["scope"]:
+            if r["workflow"]=="episodes" and i.get("SeriesId") and i["SeriesId"]!=r["scope"]:
                 conflict.append(r["label"])
+                continue
+            if season is None or number is None or not i.get("SeriesId"):
+                incomplete.append(r["label"])
                 continue
             if r["workflow"]=="anime":
                 series=next((x for x in shows() if x["id"]==i.get("SeriesId")),None)
@@ -635,9 +640,11 @@ def resolve(job, reverse=False, index=None):
             if reverse and i["Id"]==r["item"] and not ids:
                 continue
             waiting.append(r["label"])
-    require(not waiting and not conflict, " · ".join(filter(None,[
-        "En attente : "+", ".join(waiting) if waiting else "",
-        "Identité différente : "+", ".join(conflict) if conflict else ""])))
+    require(not waiting and not conflict and not incomplete, " · ".join(filter(None,[
+        f"Identité différente : {len(conflict)} ({conflict[0]})" if conflict else "",
+        f"En attente · Indexation incomplète pour {len(incomplete)}/{len(job['rows'])} épisodes. "
+        "Attendez la fin de l’analyse ou indexez la médiathèque si elle est inactive." if incomplete else "",
+        "En attente : "+", ".join(waiting) if waiting else ""])))
 
 
 def recoverable(job, r, info, index):

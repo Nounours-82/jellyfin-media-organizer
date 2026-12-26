@@ -72,8 +72,13 @@ class WorkflowTests(unittest.TestCase):
         for item in self.eps:
             item["Path"]=str(b.destination(next(r for r in rows if r["item"]==item["Id"])))
         w.resolve(job)
+        for field in ("SeriesId","ParentIndexNumber","IndexNumber"):
+            value=self.eps[0].pop(field)
+            with self.assertRaisesRegex(RuntimeError,"^En attente · Indexation incomplète pour 1/3"):
+                w.resolve(job)
+            self.eps[0][field]=value
         self.eps[0]["IndexNumber"]=42
-        with self.assertRaises(RuntimeError):
+        with self.assertRaisesRegex(RuntimeError,"Identité différente"):
             w.resolve(job)
         b.restore(job)
         self.assertFalse((self.base/"Saison 01").exists())

@@ -1,5 +1,3 @@
-## Jellyfin Organizer 2.19.0
+## Jellyfin Organizer 2.19.1
 
-Dans Rangement, suivez l’activité du serveur, lancez une indexation et vérifiez les lots sans quitter votre sélection. Les raccourcis s’adaptent à la médiathèque choisie. Films et animations partagent une vue commune avec des filtres et sélections indépendants.
-
-Le suivi réutilise les résumés des lots inchangés. Le contrôle détaillé des fiches se lance à la demande. Les actions sur les médias restent soumises aux vérifications du serveur.
+La vérification des lots de séries attend maintenant que Jellyfin ait réindexé l’identité et la numérotation des épisodes. Le rafraîchissement récursif de la médiathèque est demandé pour inclure les épisodes imbriqués.

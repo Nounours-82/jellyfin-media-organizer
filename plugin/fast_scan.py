@@ -136,7 +136,7 @@ def run(ids):
         b.idle()
         previous = None
         if key:
-            b.api("/Items/"+key+"/Refresh?MetadataRefreshMode=Default&ImageRefreshMode=Default","POST")
+            b.api("/Items/"+key+"/Refresh?Recursive=true&MetadataRefreshMode=Default&ImageRefreshMode=Default","POST")
         else:
             info = task()
             previous = (info.get("LastExecutionResult") or {}).get("EndTimeUtc")

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyVersion>2.19.0.0</AssemblyVersion>
+    <AssemblyVersion>2.19.1.0</AssemblyVersion>
     <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
     <JellyfinBin Condition="'$(JellyfinBin)' == ''">/usr/lib/jellyfin/bin</JellyfinBin>
   </PropertyGroup>
