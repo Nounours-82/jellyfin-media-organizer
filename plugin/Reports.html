@@ -519,6 +519,7 @@
     }
     const space=n=>(n<1048576?(n/1024).toFixed(1)+' Kio':n<1073741824?(n/1048576).toFixed(1)+' Mio':(n/1073741824).toFixed(2)+' Gio').replace('.',',');
     let copyFilter='all';
+    const copyBatchSelections=new Map();
     function drawCopies(d) {
       const groups=d.groups||[];
       const visible=groups.filter(g=>!g.decision || g.decision==='open');
@@ -534,6 +535,25 @@
       select.value=copyFilter;
       select.onchange=()=>{copyFilter=select.value;list.replaceChildren();if(!d.local) duplicateMenu('copies');drawCopies(d);};
       action(tools,'Relancer l’analyse',()=>operate('inspectMedia',[],'Rechercher les nouvelles copies dans la médiathèque ? Cette analyse peut durer plusieurs minutes.'));
+      const batchBar=add(list,'div','','org-line');
+      const batchStatus=add(batchBar,'span','');
+      const batchRun=action(batchBar,'Isoler la sélection',()=>{
+        const selected=[...copyBatchSelections.values()];
+        if(!selected.length || selected.length>500) return;
+        const lines=selected.slice(0,20).map(x=>'Isoler · '+x.path).join('\n')+
+          (selected.length>20?'\n… et '+(selected.length-20)+' autre(s) copie(s).':'');
+        return operate('copyBatch',selected.flatMap(x=>[x.token,x.choice]),
+          'Mettre en quarantaine '+selected.length+' copie(s) en un seul lot ?\n\n'+lines+'\n\nChaque copie sera vérifiée avant déplacement. Restauration disponible dans le Journal.');
+      });
+      const batchClear=action(batchBar,'Vider la sélection',()=>{copyBatchSelections.clear();syncBatch();});
+      function syncBatch() {
+        const n=copyBatchSelections.size;
+        batchStatus.textContent=n+' copie(s) sélectionnée(s) · un seul lot';
+        batchRun.disabled=!n || n>500;
+        batchRun.textContent=n>500?'Maximum 500 copies':'Isoler '+n+' copie(s)';
+        batchClear.disabled=!n;
+      }
+      syncBatch();
       if(d.report) add(list,'p',label(d.report)+' · Les choix de conservation et d’ignorance ne déplacent aucun fichier.','org-sub');
       if(!filters[copyFilter][1].length) add(list,'p','Aucun groupe dans ce filtre.','org-sub');
       for(const g of filters[copyFilter][1]) {
@@ -569,8 +589,17 @@
                 if(!f.choice) continue;
                 const kept=f.keep||data.files.find(x=>x.path!==f.path).path;
                 const extra=f.annexes?.length?' · '+f.annexes.join(', '):'';
-                action(detail,'Mettre cette copie en quarantaine',()=>operate('copyIsolate',[g.token,f.choice],
-                  'Isoler cette copie et ses annexes ?\n'+f.path+extra+'\n\nConserver sur place :\n'+kept+'\n\nLe contenu sera revérifié. Retour possible depuis le Journal.'));
+                const key=g.token+'|'+f.choice;
+                const toggle=action(detail,copyBatchSelections.has(key)?'Retirer du lot':'Ajouter au lot',()=>{
+                  if(copyBatchSelections.has(key)) copyBatchSelections.delete(key);
+                  else {
+                    for(const [selectedKey,value] of copyBatchSelections)
+                      if(value.token===g.token) copyBatchSelections.delete(selectedKey);
+                    copyBatchSelections.set(key,{token:g.token,choice:f.choice,path:f.path});
+                  }
+                  toggle.textContent=copyBatchSelections.has(key)?'Retirer du lot':'Ajouter au lot';
+                  syncBatch();
+                });
               }
             } catch {detail.replaceChildren();add(detail,'p','Comparaison interrompue. Réessayez.','org-warn');}
             finally {compare.disabled=false;}
@@ -1161,7 +1190,7 @@
         const token = watch;
         timer = setTimeout(()=>poll(token),200);
       }
-      const hub=!local && (op in duplicatePages || op==='copyChoice');
+      const hub=!local && (op in duplicatePages || op==='copyChoice' || op==='copyBatch');
       if(!local && !stay) section(hub?'Copies':planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : 'Jobs');
       for(const btn of el('Quick').children) {
         btn.disabled=true;
@@ -1188,8 +1217,14 @@
           d.local=true;
         }
         if(local && op==='treePreview' && d.groups) d.groups=d.groups.filter(g=>g.folders);
-        if(hub) duplicateMenu(op==='copyChoice'?'copies':op);
+        if(hub) duplicateMenu(op==='copyChoice'||op==='copyBatch'?'copies':op);
         if (d.error || d.Error) {
+          if(op==='copyBatch' && d.completed?.length) {
+            for(const token of d.completed)
+              for(const [key,value] of copyBatchSelections) if(value.token===token) copyBatchSelections.delete(key);
+            drawCopies(await request('copies',[]));
+            msg(d.error||d.Error);
+          }
           if (d.blockers?.length && ['apply','migrate'].includes(op)) {
             section('Plan');
             shownPlan=mode;shownLibrary=library.value;
@@ -1434,6 +1469,12 @@
           journal(d.jobs,d);
         } else if (op==='copies'||op==='copyChoice') {
           drawCopies(d);
+        } else if (op==='copyBatch') {
+          copyBatchSelections.clear();
+          drawCopies(await request('copies',[]));
+          msg(d.message);
+          success=true;
+          action(list,'Consulter le journal',()=>operate('history'));
         } else {
           success = true;
           if (op==='apply' || op==='migrate') {
@@ -1447,7 +1488,7 @@
             action(list,'Reprendre ma sélection',()=>operate(lastPlan.op,lastPlan.ids));
           msg(d.message + (op==='migrate'?' Vérifiez les lots dans le panneau d’activité après l’indexation.':'') + (['apply','migrate'].includes(op) && selected.size ? ' Après vérification, préparez à nouveau le rangement pour retrouver la suite de la sélection.' : ''));
           action(list,'Consulter le journal',()=>operate('history'));
-          if(['boxMerge','boxRestore','copyIsolate','inspectMedia','prefer'].includes(op))
+          if(['boxMerge','boxRestore','copyIsolate','copyBatch','inspectMedia','prefer'].includes(op))
             action(list,'Retour aux doublons',()=>operate(op.startsWith('box')?'copyBoxes':op==='prefer'?'copyVersions':'copies'));
           if (['fixNumbers','residualMove','residualRestore'].includes(op)) action(list,'Actualiser les séries',()=>operate('treePreview'));
           if (op==='prefer') action(list,'Comparer les autres films',()=>operate(stay?'localQuality':'quality'));

@@ -113,6 +113,67 @@ def isolate(g, choice, jobs):
                 b.refresh({"rows":[{"library":src.relative_to(b.ROOT).parts[0]}]}))
 
 
+def isolate_batch(ids, jobs):
+    b.require(2 <= len(ids) <= 1000 and len(ids) % 2 == 0,
+              "Sélectionnez entre 1 et 500 copies à isoler.")
+    b.require(not any(j["state"] in ("pending", "returning", "moving", "isolating", "restoring")
+                      for j in jobs), "Terminez les lots en attente dans le Journal.")
+    pairs = list(zip(ids[::2], ids[1::2], strict=True))
+    b.require(len(set(pairs)) == len(pairs), "Copie sélectionnée plusieurs fois.")
+    b.require(len({token for token, _ in pairs}) == len(pairs),
+              "Choisissez une seule copie par groupe.")
+    groups = {g.get("token"): g for g in file_groups()["groups"] if g.get("token")}
+    rows_by_id = {r["id"]: r for r in b.copies(b.catalog())}
+    planned = []
+    sources = set()
+    for token, choice in pairs:
+        g = groups.get(token)
+        b.require(g and g["decision"] == "open" and not g["reason"],
+                  "Groupe modifié ou protégé. Actualisez les doublons.")
+        paths = {f["path"] for f in g["files"]}
+        if g["trailer"]:
+            match = next((Path(f["path"]) for f in g["files"]
+                          if b.identity(str(Path(f["path"]))) == choice), None)
+            b.require(match is not None, "Bande-annonce sélectionnée introuvable.")
+            entries = m.trailer_entries([Path(p) for p in paths], g["digest"], choice)
+            src = Path(entries[0][0])
+            keep = next(Path(p) for p in paths if Path(p) != src)
+            files = [[Path(name).name, b.stamp(Path(name))] for name, _ in entries]
+            row = dict(source=str(src), keep=str(keep), digest=g["digest"], files=files,
+                       label="Bande-annonce · "+src.parent.parent.name+" / "+src.name)
+        else:
+            row = rows_by_id.get(choice)
+            b.require(row and not row["reason"] and row["source"] in paths and row["keep"] in paths,
+                      "Copie modifiée ou protégée. Actualisez les doublons.")
+        b.require(row["source"] not in sources, "Une copie ne peut être isolée qu’une fois par lot.")
+        sources.add(row["source"])
+        planned.append((token, row))
+
+    done, libraries = [], set()
+    for token, row in planned:
+        try:
+            b.quarantine("isolate", [], jobs, prepared=row)
+        except Exception as exc:
+            if done:
+                saved = choices()
+                for completed in done:
+                    saved[completed] = "isolated"
+                w.private_write(b.STATE/"duplicate-choices.json", saved)
+                status = b.refresh({"rows":[{"library":name} for name in sorted(libraries)]})
+                return dict(error=f"{len(done)}/{len(planned)} copies isolées. {status} Vérifiez le Journal. {exc}",
+                            completed=done)
+            raise
+        done.append(token)
+        libraries.add(Path(row["source"]).relative_to(b.ROOT).parts[0])
+
+    saved = choices()
+    for token in done:
+        saved[token] = "isolated"
+    w.private_write(b.STATE/"duplicate-choices.json", saved)
+    return dict(message=f"{len(done)} copie(s) isolée(s) en un lot. Restauration disponible dans le Journal. "+
+                b.refresh({"rows":[{"library":name} for name in sorted(libraries)]}))
+
+
 def box_signature(folder, ref, paths):
     b.require(folder.parent==COLLECTIONS and folder.name.endswith("[boxset]"),"Emplacement non pris en charge")
     sig=tree.folder_id(folder)
@@ -224,6 +285,8 @@ def handle(action,ids,jobs):
         return box_action(action,ids,jobs)
     if action=="copies":
         return file_groups()
+    if action=="copyBatch":
+        return isolate_batch(ids,jobs)
     b.require(ids,"Groupe manquant")
     group=find_group(ids[0])
     if action=="copyCompare":

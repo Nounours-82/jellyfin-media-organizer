@@ -56,14 +56,14 @@ public sealed class ReportsController : ControllerBase
         if (operation is not ("autoArm" or "autoCancel" or "journalStatus" or "fastScan" or "fastRestore" or "tracking" or "plan" or "apply" or "history" or "verifyAll" or "verify" or "undo" or "indexing"
             or "copies" or "isolate" or "restore" or "purge" or "advanced" or "versions" or "quality" or "prefer"
             or "episodes" or "shows" or "anime" or "lookup" or "assign" or "migrate"
-            or "copyChoice" or "copyCompare" or "copyIsolate" or "boxMerge" or "boxRestore" or "boxAudit" or "residualMove" or "residualRestore" or "fixNumbers" or "treePreview" or "treeRun"
+            or "copyChoice" or "copyCompare" or "copyIsolate" or "copyBatch" or "boxMerge" or "boxRestore" or "boxAudit" or "residualMove" or "residualRestore" or "fixNumbers" or "treePreview" or "treeRun"
             or "filmsPreview" or "filmsRun" or "filmsStatus"
             or "seriesPreview" or "seriesRun" or "seriesStatus"
             or "inspectMedia" or "maintenanceLog" or "isolateMedia" or "recoverMedia" or "archiveReports"
             or "compareMedia" or "isolateTrailer" or "ignoreMedia" or "unignoreMedia" or "preferMedia" or "duplicateMedia"
             or "previewPurge" or "emptyQuarantine" or "reviewVersion" or "discardVersion" or "reportChoices" or "reportBatch")
             || ids == null || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 100)
-            || ids.Length > (operation == "reportBatch" ? 1000 : operation == "migrate" ? 27 : operation is "isolateMedia" or "treeRun" or "reportChoices" or "ignoreMedia" or "unignoreMedia" ? 500 : 25))
+            || ids.Length > (operation is "reportBatch" or "copyBatch" ? 1000 : operation == "migrate" ? 27 : operation is "isolateMedia" or "treeRun" or "reportChoices" or "ignoreMedia" or "unignoreMedia" ? 500 : 25))
             return BadRequest();
         if (operation == "lookup" || operation == "assign")
         {
