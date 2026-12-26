@@ -13,8 +13,8 @@
         "changelog": "## Jellyfin Organizer 2.19.1\n\nLa vérification des lots de séries attend maintenant que Jellyfin ait réindexé l’identité et la numérotation des épisodes. Le rafraîchissement récursif de la médiathèque est demandé pour inclure les épisodes imbriqués.",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.19.1.0/Jellyfin.Plugin.Organizer_2.19.1.0.zip",
-        "checksum": "0d16452b6e97e6760f914b5b8fbaefc7",
-        "timestamp": "2026-12-26T18:39:39Z"
+        "checksum": "092e3415f3b8c1ae9f66a775de50051b",
+        "timestamp": "2026-12-26T18:41:48Z"
       },
       {
         "version": "2.19.0.0",
