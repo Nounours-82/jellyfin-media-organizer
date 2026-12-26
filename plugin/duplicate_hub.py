@@ -234,7 +234,7 @@ def box_refresh():
         return "Relancez l’analyse de la bibliothèque Collections."
 
 
-def box_action(action,ids,jobs):
+def box_action(action,ids,jobs,refresh=True):
     b.idle()
     base=b.STATE/"collection-backups"
     b.require(base.resolve()==base,"Dossier de sauvegarde invalide")
@@ -277,10 +277,31 @@ def box_action(action,ids,jobs):
         job["state"]="restored"
         message="Fiche de collection restaurée. "
     b.save(job)
-    return dict(message=message+box_refresh())
+    return dict(message=message+(box_refresh() if refresh else ""))
+
+
+def box_batch(ids, jobs):
+    b.require(2 <= len(ids) <= 1000 and len(ids) % 2 == 0,
+              "Sélectionnez entre 1 et 500 collections à fusionner.")
+    pairs = list(zip(ids[::2], ids[1::2], strict=True))
+    b.require(len({token for token, _ in pairs}) == len(pairs),
+              "Choisissez une seule collection à conserver par groupe.")
+    done = []
+    for token, keep in pairs:
+        try:
+            box_action("boxMerge", [token, keep], jobs, refresh=False)
+        except Exception as exc:
+            if done:
+                return dict(error=f"{len(done)}/{len(pairs)} groupes fusionnés. {box_refresh()} Vérifiez le Journal. {exc}",
+                            completed=done)
+            raise
+        done.append(token)
+    return dict(message=f"{len(done)} groupe(s) de collections traité(s). "+box_refresh())
 
 
 def handle(action,ids,jobs):
+    if action=="boxBatch":
+        return box_batch(ids,jobs)
     if action in ("boxMerge","boxRestore"):
         return box_action(action,ids,jobs)
     if action=="copies":

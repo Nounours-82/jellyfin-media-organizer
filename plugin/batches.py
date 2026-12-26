@@ -1016,7 +1016,7 @@ def handle(action, ids):
                 "pending":any(j["state"] in ("pending","moving","restoring","returning","isolating") for j in jobs)}
     if action in ("reviewVersion","discardVersion"):
         return discard_version(action,ids,jobs)
-    if action in ("copyIsolate","copyBatch","boxMerge","boxRestore"):
+    if action in ("copyIsolate","copyBatch","boxBatch","boxMerge","boxRestore"):
         import duplicate_hub
         return duplicate_hub.handle(action, ids, jobs)
     if action in ("isolate", "restore", "purge", "prefer"):

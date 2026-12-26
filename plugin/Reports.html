@@ -520,6 +520,7 @@
     const space=n=>(n<1048576?(n/1024).toFixed(1)+' Kio':n<1073741824?(n/1048576).toFixed(1)+' Mio':(n/1073741824).toFixed(2)+' Gio').replace('.',',');
     let copyFilter='all';
     const copyBatchSelections=new Map();
+    const boxBatchSelections=new Map();
     function drawCopies(d) {
       const groups=d.groups||[];
       const visible=groups.filter(g=>!g.decision || g.decision==='open');
@@ -1191,7 +1192,7 @@
         timer = setTimeout(()=>poll(token),200);
       }
       const hub=!local && (op in duplicatePages || op==='copyChoice' || op==='copyBatch');
-      if(!local && !stay) section(hub?'Copies':planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : 'Jobs');
+      if(!local && !stay) section(hub?'Copies':planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='boxBatch' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : 'Jobs');
       for(const btn of el('Quick').children) {
         btn.disabled=true;
         btn.setAttribute('aria-pressed',String(btn.orgOp===requested));
@@ -1224,6 +1225,10 @@
               for(const [key,value] of copyBatchSelections) if(value.token===token) copyBatchSelections.delete(key);
             drawCopies(await request('copies',[]));
             msg(d.error||d.Error);
+          } else if(op==='boxBatch' && d.completed?.length) {
+            for(const token of d.completed) boxBatchSelections.delete(token);
+            msg(d.error||d.Error);
+            action(list,'Actualiser les collections',()=>operate('boxAudit'));
           }
           if (d.blockers?.length && ['apply','migrate'].includes(op)) {
             section('Plan');
@@ -1243,18 +1248,42 @@
         if(op==='copyVersions') {
           compareQuality(d,true);
         } else if(op==='boxAudit' || op==='copyBoxes') {
+          const batchBar=add(list,'div','','org-line');
+          const batchStatus=add(batchBar,'span','');
+          const batchRun=action(batchBar,'Fusionner la sélection',()=>{
+            const selected=[...boxBatchSelections.entries()];
+            if(!selected.length || selected.length>500) return;
+            return operate('boxBatch',selected.flatMap(([token,keep])=>[token,keep]),
+              'Traiter '+selected.length+' groupe(s) de collections en un lot ?\nChaque groupe conserve la collection choisie et archive la fiche en double avec ses images. Les films restent en place. Restauration disponible dans le Journal.');
+          });
+          const batchClear=action(batchBar,'Vider la sélection',()=>{boxBatchSelections.clear();syncBoxBatch();});
+          function syncBoxBatch() {
+            const n=boxBatchSelections.size;
+            batchStatus.textContent=n+' groupe(s) sélectionné(s) · un seul lot';
+            batchRun.disabled=!n || n>500;
+            batchRun.textContent=n>500?'Maximum 500 groupes':'Fusionner '+n+' groupe(s)';
+            batchClear.disabled=!n;
+          }
+          syncBoxBatch();
           msg(d.groups.length+' références TMDb partagées · seules les collections identiques peuvent être regroupées');
           for(const group of d.groups) {
             const row=add(list,'div','','org-row');
             add(row,'b','TMDb '+group.ref+' · '+(group.identical?'Mêmes éléments dans Jellyfin':'Contenu à comparer'));
+            const keepButtons=[];
             for(const box of group.boxes) {
               const detail=add(row,'details','');
               add(detail,'summary',box.name+' · '+box.titles.length+' éléments');
               for(const title of box.titles) add(detail,'p',title,'org-sub');
               if(group.token) {
-                const other=group.boxes.find(x=>x.id!==box.id);
-                action(row,'Conserver « '+box.name+' »',()=>operate('boxMerge',[group.token,box.id],
-                  'Conserver « '+box.name+' » et archiver la fiche « '+other.name+' » avec ses images ? Les films restent en place. Restauration dans le Journal. Une extension automatique peut recréer la collection.'));
+                const keep=boxBatchSelections.get(group.token)===box.id;
+                const choose=action(row,keep?'Retirer du lot':'Conserver « '+box.name+' »',()=>{
+                  if(boxBatchSelections.get(group.token)===box.id) boxBatchSelections.delete(group.token);
+                  else boxBatchSelections.set(group.token,box.id);
+                  for(const entry of keepButtons)
+                    entry.button.textContent=boxBatchSelections.get(group.token)===entry.box.id?'Retirer du lot':'Conserver « '+entry.box.name+' »';
+                  syncBoxBatch();
+                });
+                keepButtons.push({button:choose,box});
               }
             }
             if(group.reason) add(row,'p',group.reason,'org-warn');
@@ -1473,6 +1502,22 @@
           copyBatchSelections.clear();
           drawCopies(await request('copies',[]));
           msg(d.message);
+          success=true;
+          action(list,'Consulter le journal',()=>operate('history'));
+        } else if (op==='boxBatch') {
+          boxBatchSelections.clear();
+          const updated=await request('boxAudit',[]);
+          msg((d.message||'')+' · '+updated.groups.length+' groupe(s) restant(s).');
+          for(const group of updated.groups) {
+            const row=add(list,'div','','org-row');
+            add(row,'b','TMDb '+group.ref+' · '+(group.identical?'Mêmes éléments dans Jellyfin':'Contenu à comparer'));
+            for(const box of group.boxes) {
+              const detail=add(row,'details','');
+              add(detail,'summary',box.name+' · '+box.titles.length+' éléments');
+              for(const title of box.titles) add(detail,'p',title,'org-sub');
+            }
+            if(group.reason) add(row,'p',group.reason,'org-warn');
+          }
           success=true;
           action(list,'Consulter le journal',()=>operate('history'));
         } else {

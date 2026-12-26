@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.7
+
+Les fusions de collections en double peuvent maintenant être sélectionnées par groupe et exécutées en un lot, avec une seule actualisation Jellyfin.
+
 ## Jellyfin Organizer 2.19.6
 
 La page Doublons permet maintenant de sélectionner une copie dans plusieurs groupes et de les isoler en une seule opération. Les films, séries, signalements et caches disposent aussi de commandes groupées.
