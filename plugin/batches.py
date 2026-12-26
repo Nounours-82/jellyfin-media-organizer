@@ -24,7 +24,7 @@ def require(ok, message):
 
 def api(path, method="GET", data=None):
     client = org.JellyfinApiClient("http://127.0.0.1:8096",
-        org.load_kv_file("/etc/jellyfin/organizer/api.env")["JELLYFIN_API_KEY"],
+        org.jellyfin_api_key(),
         auth_strategy=org.JellyfinApiClient.AUTH_AUTHORIZATION_HEADER)
     req = client._build_request(path)
     if data is not None:

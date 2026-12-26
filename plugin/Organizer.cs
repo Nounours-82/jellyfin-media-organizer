@@ -7,18 +7,30 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("2.19.2.0")]
+[assembly: System.Reflection.AssemblyVersion("2.19.3.0")]
 namespace Jellyfin.Plugin.Organizer;
 
-public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration { }
+public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration
+{
+    public string ApiKey { get; set; } = string.Empty;
+}
 
 public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugins.IHasWebPages
 {
     public Plugin(MediaBrowser.Common.Configuration.IApplicationPaths paths,
                   MediaBrowser.Model.Serialization.IXmlSerializer serializer) : base(paths, serializer)
     {
+        Instance = this;
         ReportsController.ResumeAutomaticVerification();
         if (File.Exists(PendingScan)) _ = RecoverScanAsync();
+    }
+
+    internal static Plugin Instance { get; private set; }
+    internal static string ApiKey => Instance?.Configuration.ApiKey?.Trim() ?? string.Empty;
+
+    internal static void ConfigureProcess(ProcessStartInfo startInfo)
+    {
+        startInfo.Environment["JELLYFIN_API_KEY"] = ApiKey;
     }
 
     private const string PendingScan = "/var/lib/jellyfin/organizer/fast-restore.json";
@@ -32,10 +44,12 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
             if (!File.Exists(PendingScan)) return;
             try
             {
-                using var process = Process.Start(new ProcessStartInfo("/usr/bin/python3") {
+                var startInfo = new ProcessStartInfo("/usr/bin/python3") {
                     UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
                     ArgumentList = { "-I", "-B", Script("batches.py"), "fastRestore" }
-                });
+                };
+                ConfigureProcess(startInfo);
+                using var process = Process.Start(startInfo);
                 process.StandardInput.WriteLine("[]");
                 process.StandardInput.Close();
                 await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
@@ -53,6 +67,12 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
             Name = "OrganizerReports", DisplayName = "Jellyfin Organizer",
             EmbeddedResourcePath = "OrganizerReports.html",
             EnableInMainMenu = true, MenuIcon = "assessment"
+        };
+        yield return new()
+        {
+            Name = "OrganizerConfiguration", DisplayName = "Jellyfin Organizer",
+            EmbeddedResourcePath = "OrganizerConfiguration.html",
+            EnableInMainMenu = false
         };
     }
     public override string Name => "Jellyfin Organizer";
@@ -87,6 +107,7 @@ public abstract class OrganizerTask(string mode, string title) : IScheduledTask
                     ArgumentList = { "-I", "-B", Plugin.Script("run.py"), mode }
                 }
             };
+            Plugin.ConfigureProcess(process.StartInfo);
             process.Start();
             try { await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false); }
             catch (OperationCanceledException)

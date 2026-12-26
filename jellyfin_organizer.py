@@ -51,6 +51,10 @@ def load_kv_file(path: str) -> Dict[str, str]:
     return out
 
 
+def jellyfin_api_key(path: str = "/etc/jellyfin/organizer/api.env") -> str:
+    return os.environ.get("JELLYFIN_API_KEY", "").strip() or load_kv_file(path).get("JELLYFIN_API_KEY", "")
+
+
 def slugify_name(value: str) -> str:
     value = value.strip().replace("/", "-")
     value = re.sub(r"\s+", " ", value)
@@ -684,7 +688,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     cfg_values = load_kv_file(args.config_file)
     if not args.api_key:
-        args.api_key = cfg_values.get("JELLYFIN_API_KEY", "")
+        args.api_key = jellyfin_api_key(args.config_file)
     if "JELLYFIN_URL" in cfg_values and args.jellyfin_url == "http://127.0.0.1:8096":
         args.jellyfin_url = cfg_values["JELLYFIN_URL"]
     if "MEDIA_ROOT" in cfg_values and args.media_root == "/volume2/video":

@@ -28,7 +28,7 @@ EXTRAS = re.compile(r"(?i)\.trickplay|\.(nfo|jpg|jpeg|png|webp)|"
 
 
 def post(path, body=None):
-    key = org.load_kv_file("/etc/jellyfin/organizer/api.env")["JELLYFIN_API_KEY"]
+    key = org.jellyfin_api_key()
     client = org.JellyfinApiClient("http://127.0.0.1:8096", key,
                                  auth_strategy=org.JellyfinApiClient.AUTH_AUTHORIZATION_HEADER)
     req = client._build_request(path)

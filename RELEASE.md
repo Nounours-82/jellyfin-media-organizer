@@ -1,3 +1,3 @@
-## Jellyfin Organizer 2.19.2
+## Jellyfin Organizer 2.19.3
 
-La v?rification des ?pisodes accepte les fiches sans identifiant fournisseur quand Jellyfin confirme leur s?rie, saison et num?ro. Les identifiants pr?sents mais diff?rents restent bloquants.
+La clé API peut maintenant être enregistrée dans les paramètres de l’extension. Elle n’est pas réaffichée après l’enregistrement. Le fichier api.env reste disponible comme solution de repli.

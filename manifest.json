@@ -6,8 +6,16 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.19.2.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.19.3.0/plugin/logo.png",
     "versions": [
+      {
+        "version": "2.19.3.0",
+        "changelog": "## Jellyfin Organizer 2.19.3\n\nLa clé API peut maintenant être enregistrée dans les paramètres de l’extension. Elle n’est pas réaffichée après l’enregistrement. Le fichier api.env reste disponible comme solution de repli.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.19.3.0/Jellyfin.Plugin.Organizer_2.19.3.0.zip",
+        "checksum": "65828e1783f37ba2c7a469db9a0d0253",
+        "timestamp": "2026-12-26T20:19:53Z"
+      },
       {
         "version": "2.19.2.0",
         "changelog": "## Jellyfin Organizer 2.19.2\n\nLa v?rification des ?pisodes accepte les fiches sans identifiant fournisseur quand Jellyfin confirme leur s?rie, saison et num?ro. Les identifiants pr?sents mais diff?rents restent bloquants.",

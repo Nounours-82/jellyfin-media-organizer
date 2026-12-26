@@ -1,0 +1,81 @@
+<div id="organizerConfigurationPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-button,emby-input">
+  <div data-role="content">
+    <div class="content-primary">
+      <h1>Jellyfin Organizer</h1>
+      <form id="organizerConfigurationForm">
+        <div class="inputContainer">
+          <label class="inputLabel inputLabelUnfocused" for="organizerApiKey">Clé API Jellyfin</label>
+          <input id="organizerApiKey" type="password" is="emby-input" autocomplete="new-password"
+                 spellcheck="false" class="emby-input">
+          <div class="fieldDescription">Saisissez une clé pour la remplacer. La valeur enregistrée ne sera pas réaffichée.</div>
+        </div>
+        <div>
+          <button is="emby-button" type="submit" class="raised button-submit">
+            <span>Enregistrer la clé</span>
+          </button>
+          <button id="organizerClearApiKey" is="emby-button" type="button" class="raised">
+            <span>Supprimer la clé enregistrée</span>
+          </button>
+        </div>
+        <p id="organizerApiKeyStatus" role="status" aria-live="polite"></p>
+        <p class="fieldDescription">Sans clé enregistrée ici, Organizer utilise /etc/jellyfin/organizer/api.env si ce fichier existe.</p>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const pluginId = 'da35bd4b-e35d-4c10-8f72-5dc31af89e31';
+      const page = document.querySelector('#organizerConfigurationPage');
+      const form = document.querySelector('#organizerConfigurationForm');
+      const input = document.querySelector('#organizerApiKey');
+      const status = document.querySelector('#organizerApiKeyStatus');
+      const clear = document.querySelector('#organizerClearApiKey');
+
+      function showStatus(text, error) {
+        status.textContent = text;
+        status.classList.toggle('error', !!error);
+      }
+
+      function loadStatus() {
+        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+          showStatus(config.ApiKey ? 'Une clé est enregistrée dans les paramètres.' :
+            'Aucune clé enregistrée dans les paramètres.', false);
+        }).catch(function () {
+          showStatus('Impossible de lire la configuration de l’extension.', true);
+        });
+      }
+
+      function saveKey(value) {
+        Dashboard.showLoadingMsg();
+        return ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+          config.ApiKey = value;
+          return ApiClient.updatePluginConfiguration(pluginId, config);
+        }).then(function (result) {
+          Dashboard.processPluginConfigurationUpdateResult(result);
+          input.value = '';
+          loadStatus();
+        }).catch(function () {
+          showStatus('Enregistrement impossible. Vérifiez la connexion à Jellyfin.', true);
+        }).finally(function () {
+          Dashboard.hideLoadingMsg();
+        });
+      }
+
+      page.addEventListener('pageshow', loadStatus);
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value) {
+          showStatus('Saisissez une clé API avant de l’enregistrer.', true);
+          return;
+        }
+        saveKey(value);
+      });
+      clear.addEventListener('click', function () {
+        if (!confirm('Supprimer la clé enregistrée et utiliser api.env à la place ?')) return;
+        saveKey('');
+      });
+    }());
+  </script>
+</div>

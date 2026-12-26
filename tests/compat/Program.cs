@@ -24,9 +24,13 @@ Check(typeof(IPlugin).IsAssignableFrom(typeof(Plugin)), "Plugin interface");
 // Inspect the static page registration without constructing a live Jellyfin server.
 var plugin = (Plugin)RuntimeHelpers.GetUninitializedObject(typeof(Plugin));
 Check(plugin.Id == metadata.GetProperty("guid").GetGuid(), "Plugin ID");
-var page = ((IHasWebPages)plugin).GetPages().Single();
+var pages = ((IHasWebPages)plugin).GetPages().ToArray();
+var page = pages.Single(p => p.Name == "OrganizerReports");
 using var html = new StreamReader(assembly.GetManifestResourceStream(page.EmbeddedResourcePath)!);
 Check(html.ReadToEnd().Contains("orgLibrary"), "Missing library selector");
+var configPage = pages.Single(p => p.Name == "OrganizerConfiguration" && !p.EnableInMainMenu);
+using var configHtml = new StreamReader(assembly.GetManifestResourceStream(configPage.EmbeddedResourcePath)!);
+Check(configHtml.ReadToEnd().Contains("organizerApiKey"), "Missing API key setting");
 var tasks = assembly.GetTypes().Where(t => !t.IsAbstract && typeof(IScheduledTask).IsAssignableFrom(t))
     .Select(t => (IScheduledTask)Activator.CreateInstance(t)!).ToArray();
 Check(tasks.Select(t => t.Key).Distinct().Count() == 4, "Expected four scheduled tasks");

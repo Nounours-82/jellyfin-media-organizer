@@ -33,13 +33,15 @@ sudo chown root:jellyfin /etc/jellyfin/organizer/api.env
 sudo chmod 0640 /etc/jellyfin/organizer/api.env
 ```
 
-Le fichier `api.env` doit contenir une ligne `JELLYFIN_API_KEY=VOTRE_CLE`. Garder cette clé privée. Les extensions exécutées sous le compte Jellyfin peuvent la lire. Ne jamais joindre ce fichier ou les journaux privés à un ticket public.
+Dans le tableau de bord Jellyfin, ouvrir **Extensions > Jellyfin Organizer > Paramètres** et saisir la clé API. La clé enregistrée dans les paramètres est utilisée par le plugin et n’est pas réaffichée dans la page. Le fichier `api.env` reste pris en charge en repli pour les anciennes installations. Garder la clé privée et ne jamais joindre ce fichier ou les journaux privés à un ticket public.
 
 ### Ajouter le dépôt
 
 1. Dans le tableau de bord, ouvrir **Extensions → Dépôts**, puis ajouter un dépôt nommé **Jellyfin Organizer** avec l’adresse ci-dessus.
 2. Dans **Catalogue**, rechercher **Jellyfin Organizer**, choisir **Installer** et redémarrer Jellyfin hors lecture et analyse.
 3. Dans **Tâches planifiées → Jellyfin Organizer**, lancer **Vérifier l’API Jellyfin**, puis **Simuler le rangement**. Contrôler les rapports avant de déplacer des fichiers.
+
+La clé API peut aussi être configurée dans **Extensions > Jellyfin Organizer > Paramètres**. Elle est stockée dans la configuration du plugin et transmise aux scripts du serveur. Laisser le champ vide ne change pas la clé actuelle; le bouton de suppression revient au fichier `api.env` en repli.
 
 Depuis une version 2.1 installée manuellement, conserver le dossier d’état et le fichier de configuration. Terminer tout lot en attente avant la mise à jour. La version 2.2 utilise les scripts fournis dans le ZIP.
 

@@ -149,7 +149,10 @@ public sealed class ReportsController : ControllerBase
             StartInfo = new ProcessStartInfo("/usr/bin/python3") {
                 UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
                 ArgumentList = { "-I", "-B", Plugin.Script("batches.py"), operation },
-                Environment = { ["ORGANIZER_PROGRESS"] = "1" }
+                Environment = {
+                    ["ORGANIZER_PROGRESS"] = "1",
+                    ["JELLYFIN_API_KEY"] = Plugin.ApiKey
+                }
             }
         };
         child.Start();

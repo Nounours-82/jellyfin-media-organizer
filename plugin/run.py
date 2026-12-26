@@ -15,7 +15,7 @@ if not root.is_mount() or not (root / "Films").is_dir():
     sys.exit("Montage NAS indisponible")
 reports = Path("/var/lib/jellyfin/organizer/reports")
 config = "/etc/jellyfin/organizer/api.env"
-if mode != "cleanup" and not organizer.load_kv_file(config).get("JELLYFIN_API_KEY"):
+if mode != "cleanup" and not organizer.jellyfin_api_key(config):
     sys.exit("Configuration API indisponible")
 before = set(reports.glob("scan-*.json"))
 libraries = [name for name in ("Films","Serie","Dessin Animé","Animé","Trailers")

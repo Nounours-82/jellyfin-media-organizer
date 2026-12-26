@@ -1,9 +1,22 @@
 import argparse
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from jellyfin_organizer import build_dry_run_plan, cleanup_report
+from jellyfin_organizer import build_dry_run_plan, cleanup_report, jellyfin_api_key
+
+
+class ApiKeyTests(unittest.TestCase):
+    def test_environment_precedes_file_and_file_is_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "api.env"
+            config.write_text("JELLYFIN_API_KEY=file-key\n", encoding="utf-8")
+            with patch.dict(os.environ, {"JELLYFIN_API_KEY": "plugin-key"}):
+                self.assertEqual(jellyfin_api_key(str(config)), "plugin-key")
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(jellyfin_api_key(str(config)), "file-key")
 
 
 class PlanTests(unittest.TestCase):
