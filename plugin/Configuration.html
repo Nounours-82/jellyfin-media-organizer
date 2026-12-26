@@ -1,82 +1,61 @@
-<div id="organizerConfigurationPage" data-role="page" class="page type-interior pluginConfigurationPage"
-     data-require="emby-button,emby-input">
-  <div data-role="content">
-    <div class="content-primary">
-      <h1>Jellyfin Organizer</h1>
-      <p><a is="emby-button" class="raised" href="#/configurationpage?name=OrganizerReports">Ouvrir le tableau de bord Organizer</a></p>
-      <form id="organizerConfigurationForm">
-        <div class="inputContainer">
-          <label class="inputLabel inputLabelUnfocused" for="organizerApiKey">Clé API Jellyfin</label>
-          <input id="organizerApiKey" type="password" is="emby-input" autocomplete="new-password"
-                 spellcheck="false" class="emby-input">
-          <div class="fieldDescription">Saisissez une clé pour la remplacer. La valeur enregistrée ne sera pas réaffichée.</div>
-        </div>
-        <div>
-          <button is="emby-button" type="submit" class="raised button-submit">
-            <span>Enregistrer la clé</span>
-          </button>
-          <button id="organizerClearApiKey" is="emby-button" type="button" class="raised">
-            <span>Supprimer la clé enregistrée</span>
-          </button>
-        </div>
-        <p id="organizerApiKeyStatus" role="status" aria-live="polite"></p>
-        <p class="fieldDescription">Sans clé enregistrée ici, Organizer utilise /etc/jellyfin/organizer/api.env si ce fichier existe.</p>
-      </form>
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  </head>
+  <body>
+    <div id="organizerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage">
+      <div data-role="content">
+        <main class="content-primary org-config">
+          <header class="org-config-header">
+            <div class="org-config-mark" aria-hidden="true">JO</div>
+            <div>
+              <p class="org-config-kicker">JELLYFIN ORGANIZER</p>
+              <h1>Paramètres</h1>
+              <p class="org-config-subtitle">Configure la connexion utilisée par les actions Organizer.</p>
+            </div>
+          </header>
+
+          <section class="org-config-card" aria-labelledby="org-config-api-title">
+            <div class="org-config-card-head">
+              <div>
+                <h2 id="org-config-api-title">Clé API Jellyfin</h2>
+                <p>Elle permet à Organizer de lire et modifier les éléments de ta médiathèque.</p>
+              </div>
+              <span id="organizerKeyBadge" class="org-config-badge" aria-live="polite">Lecture…</span>
+            </div>
+
+            <form id="organizerConfigurationForm" autocomplete="off">
+              <label class="org-config-label" for="organizerApiKey">Nouvelle clé API</label>
+              <div class="org-config-key-row">
+                <input id="organizerApiKey" type="password" is="emby-input" autocomplete="new-password"
+                       spellcheck="false" class="emby-input" placeholder="Colle la clé API ici">
+                <button id="organizerToggleKey" is="emby-button" type="button" class="raised org-config-secondary"
+                        aria-pressed="false">Afficher</button>
+              </div>
+              <p class="org-config-help">La clé enregistrée n’est jamais réaffichée. Laisse ce champ vide pour la conserver.</p>
+
+              <div class="org-config-actions">
+                <button id="organizerSaveKey" is="emby-button" type="submit" class="raised button-submit">
+                  Enregistrer la clé
+                </button>
+                <button id="organizerClearApiKey" is="emby-button" type="button" class="raised org-config-secondary" hidden>
+                  Utiliser api.env
+                </button>
+                <a is="emby-button" class="raised org-config-secondary" href="#/configurationpage?name=OrganizerReports">
+                  Ouvrir le tableau de bord
+                </a>
+              </div>
+              <p id="organizerApiKeyStatus" class="org-config-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+
+          <p class="org-config-note">Si aucune clé n’est enregistrée ici, Organizer utilise <code>/etc/jellyfin/organizer/api.env</code> si ce fichier existe.</p>
+        </main>
+      </div>
     </div>
-  </div>
-  <script>
-    (function () {
-      const pluginId = 'da35bd4b-e35d-4c10-8f72-5dc31af89e31';
-      const page = document.querySelector('#organizerConfigurationPage');
-      const form = document.querySelector('#organizerConfigurationForm');
-      const input = document.querySelector('#organizerApiKey');
-      const status = document.querySelector('#organizerApiKeyStatus');
-      const clear = document.querySelector('#organizerClearApiKey');
-
-      function showStatus(text, error) {
-        status.textContent = text;
-        status.classList.toggle('error', !!error);
-      }
-
-      function loadStatus() {
-        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-          showStatus(config.ApiKey ? 'Une clé est enregistrée dans les paramètres.' :
-            'Aucune clé enregistrée dans les paramètres.', false);
-        }).catch(function () {
-          showStatus('Impossible de lire la configuration de l’extension.', true);
-        });
-      }
-
-      function saveKey(value) {
-        Dashboard.showLoadingMsg();
-        return ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-          config.ApiKey = value;
-          return ApiClient.updatePluginConfiguration(pluginId, config);
-        }).then(function (result) {
-          Dashboard.processPluginConfigurationUpdateResult(result);
-          input.value = '';
-          loadStatus();
-        }).catch(function () {
-          showStatus('Enregistrement impossible. Vérifiez la connexion à Jellyfin.', true);
-        }).finally(function () {
-          Dashboard.hideLoadingMsg();
-        });
-      }
-
-      page.addEventListener('pageshow', loadStatus);
-      form.addEventListener('submit', function (event) {
-        event.preventDefault();
-        const value = input.value.trim();
-        if (!value) {
-          showStatus('Saisissez une clé API avant de l’enregistrer.', true);
-          return;
-        }
-        saveKey(value);
-      });
-      clear.addEventListener('click', function () {
-        if (!confirm('Supprimer la clé enregistrée et utiliser api.env à la place ?')) return;
-        saveKey('');
-      });
-    }());
-  </script>
-</div>
+    <link rel="stylesheet" href="configurationpage?name=OrganizerConfiguration.css">
+    <script src="configurationpage?name=OrganizerConfiguration.js"></script>
+  </body>
+</html>

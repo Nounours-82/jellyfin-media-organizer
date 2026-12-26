@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("2.19.12.0")]
+[assembly: System.Reflection.AssemblyVersion("2.19.13.0")]
 namespace Jellyfin.Plugin.Organizer;
 
 public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration
@@ -63,12 +63,22 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
     public IEnumerable<MediaBrowser.Model.Plugins.PluginPageInfo> GetPages()
     {
         // Jellyfin 12's plugin Settings button prefers an EnableInMainMenu page.
-        // Keep configuration first and as the only main-menu page; Settings must open the API key form.
+        // Use the plugin's exact name for the single configuration route used by Settings.
         yield return new()
         {
-            Name = "OrganizerConfiguration", DisplayName = "Jellyfin Organizer",
+            Name = Name, DisplayName = Name,
             EmbeddedResourcePath = "OrganizerConfiguration.html",
             EnableInMainMenu = true, MenuIcon = "settings"
+        };
+        yield return new()
+        {
+            Name = "OrganizerConfiguration.js",
+            EmbeddedResourcePath = "OrganizerConfiguration.js"
+        };
+        yield return new()
+        {
+            Name = "OrganizerConfiguration.css",
+            EmbeddedResourcePath = "OrganizerConfiguration.css"
         };
         yield return new()
         {

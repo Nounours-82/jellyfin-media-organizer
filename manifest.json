@@ -6,8 +6,16 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.19.3.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.19.13.0/plugin/logo.png",
     "versions": [
+      {
+        "version": "2.19.13.0",
+        "changelog": "## Jellyfin Organizer 2.19.13\n\nLa page Paramètres utilise le nom exact du plugin pour le routage Jellyfin et charge son formulaire séparément, sans entrée de menu supplémentaire.\n\n## Jellyfin Organizer 2.19.12\n\nLes dossiers résiduels peuvent être sélectionnés et isolés en un lot, avec un seul rafraîchissement de la médiathèque Séries.\n\n## Jellyfin Organizer 2.19.11\n\nLa confirmation des numérotations compactes fonctionne aussi lorsque les épisodes n'ont pas d'identifiants de fournisseur dans Jellyfin.\n\n## Jellyfin Organizer 2.19.10\n\nLa page Paramètres est la seule entrée Organizer dans le menu. Elle contient un lien vers le tableau de bord, pour éviter deux entrées distinctes.\n\n## Jellyfin Organizer 2.19.9\n\nLes renommages d’épisodes actualisent maintenant la série concernée au lieu de rescanner toute la médiathèque Séries. Les renommages de dossiers complets gardent l’actualisation de bibliothèque nécessaire.\n\n## Jellyfin Organizer 2.19.8\n\nLa page Paramètres est désormais marquée comme page principale et enregistrée avant Rangement. Jellyfin 12 la choisit ainsi pour le bouton Paramètres du plugin ; les deux pages restent accessibles dans le menu.\n\n## Jellyfin Organizer 2.19.7\n\nLes fusions de collections en double peuvent maintenant être sélectionnées par groupe et exécutées en un lot, avec une seule actualisation Jellyfin.\n\n## Jellyfin Organizer 2.19.6\n\nLa page Doublons permet maintenant de sélectionner une copie dans plusieurs groupes et de les isoler en une seule opération. Les films, séries, signalements et caches disposent aussi de commandes groupées.\n\n## Jellyfin Organizer 2.19.5\n\nLes actions de quarantaine sur les caches peuvent maintenant être ajoutées à un lot, puis exécutées ensemble en une seule analyse. L’archivage des anciens rapports ne recharge plus le rapport courant.\n\n## Jellyfin Organizer 2.19.4\n\nLe bouton « Paramètres » de la fiche du plugin ouvre maintenant la page de configuration de la clé API. La page Rangement reste accessible dans le menu principal.\n\nLa clé API peut maintenant être enregistrée dans les paramètres de l’extension. Elle n’est pas réaffichée après l’enregistrement. Le fichier api.env reste disponible comme solution de repli.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.19.13.0/Jellyfin.Plugin.Organizer_2.19.13.0.zip",
+        "checksum": "f27a79c2af96115675918abec120c920",
+        "timestamp": "2026-12-26T22:12:38Z"
+      },
       {
         "version": "2.19.3.0",
         "changelog": "## Jellyfin Organizer 2.19.3\n\nLa clé API peut maintenant être enregistrée dans les paramètres de l’extension. Elle n’est pas réaffichée après l’enregistrement. Le fichier api.env reste disponible comme solution de repli.",

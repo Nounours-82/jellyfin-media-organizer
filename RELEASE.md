@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.13
+
+La page Paramètres utilise le nom exact du plugin pour le routage Jellyfin et charge son formulaire séparément, sans entrée de menu supplémentaire.
+
 ## Jellyfin Organizer 2.19.12
 
 Les dossiers résiduels peuvent être sélectionnés et isolés en un lot, avec un seul rafraîchissement de la médiathèque Séries.
