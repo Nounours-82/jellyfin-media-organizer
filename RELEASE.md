@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.10
+
+La page Paramètres est la seule entrée Organizer dans le menu. Elle contient un lien vers le tableau de bord, pour éviter deux entrées distinctes.
+
 ## Jellyfin Organizer 2.19.9
 
 Les renommages d’épisodes actualisent maintenant la série concernée au lieu de rescanner toute la médiathèque Séries. Les renommages de dossiers complets gardent l’actualisation de bibliothèque nécessaire.

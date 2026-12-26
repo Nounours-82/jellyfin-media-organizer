@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("2.19.9.0")]
+[assembly: System.Reflection.AssemblyVersion("2.19.10.0")]
 namespace Jellyfin.Plugin.Organizer;
 
 public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration
@@ -63,10 +63,10 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
     public IEnumerable<MediaBrowser.Model.Plugins.PluginPageInfo> GetPages()
     {
         // Jellyfin 12's plugin Settings button prefers an EnableInMainMenu page.
-        // Keep configuration first so Settings opens the API key form; expose both pages in the menu.
+        // Keep configuration first and as the only main-menu page; Settings must open the API key form.
         yield return new()
         {
-            Name = "OrganizerConfiguration", DisplayName = "Jellyfin Organizer · Paramètres",
+            Name = "OrganizerConfiguration", DisplayName = "Jellyfin Organizer",
             EmbeddedResourcePath = "OrganizerConfiguration.html",
             EnableInMainMenu = true, MenuIcon = "settings"
         };
@@ -74,7 +74,7 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
         {
             Name = "OrganizerReports", DisplayName = "Jellyfin Organizer",
             EmbeddedResourcePath = "OrganizerReports.html",
-            EnableInMainMenu = true, MenuIcon = "assessment"
+            EnableInMainMenu = false, MenuIcon = "assessment"
         };
     }
     public override string Name => "Jellyfin Organizer";
