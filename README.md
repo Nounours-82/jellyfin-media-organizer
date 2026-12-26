@@ -351,3 +351,9 @@ Dans **Films → Comparer les collections en double**, les collections de même 
 - **Dossiers de séries** compare les dossiers par référence TMDb et propose d’isoler les résidus sans épisode.
 
 Les versions, bandes-annonces et copies mises en quarantaine depuis Doublons peuvent être restaurées depuis le Journal.
+
+### Vérification après indexation
+
+Ouvrez **Journal** pendant l’analyse. La progression provient de Jellyfin et se met à jour toutes les cinq secondes. Si Jellyfin ne fournit pas de pourcentage, la barre reste indéterminée. « Vérifier après l’indexation » programme une seule vérification sur le serveur, y compris si vous fermez la page. « Annuler la vérification automatique » retire la demande avant son démarrage.
+
+Le serveur attend la réussite de la tâche globale ou, pour une analyse limitée à une bibliothèque sans bilan de tâche, deux observations de repos espacées de cinq secondes. Il attend aussi la fin des lectures et des autres tâches. La programmation expire après 24 heures ou si la liste des lots change. La vérification applique les mêmes protections que la vérification manuelle et peut restaurer les historiques et coffrets manquants. Consultez le bilan avant de réessayer après une interruption.

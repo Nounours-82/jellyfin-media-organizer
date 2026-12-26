@@ -621,13 +621,84 @@
       const review=add(row,'div','');
       review.setAttribute('role','status');
     }
+    let journalTimer, journalSession=0;
+    function leaveJournal() {
+      ++journalSession;
+      if(journalTimer!=null) clearTimeout(journalTimer);
+      journalTimer=null;
+    }
+    function watchJournal(panel,data,manual) {
+      leaveJournal();
+      const session=journalSession;
+      const status=add(panel,'div','','org-sub');
+      const bar=add(panel,'progress','');
+      bar.style.cssText='width:100%;accent-color:#55dce4;margin:8px 0';
+      bar.setAttribute('aria-label','Progression Jellyfin');
+      bar.max=100;
+      bar.removeAttribute('value');
+      const note=add(panel,'div','','org-sub');
+      const controls=add(panel,'div','','org-line');
+      let last='', joined=false, resultTime;
+      async function refresh() {
+        if(session!==journalSession || !active) return;
+        try {
+          const [scan,p]=await Promise.all([request('journalStatus',[]),ApiClient.getJSON(ApiClient.getUrl('Organizer/Reports/progress'))]);
+          if(session!==journalSession || !active) return;
+          if(scan.error || scan.Error || typeof scan.running!=='boolean') throw Error();
+          const verifying=p?.phase==='verifyAll';
+          const state=JSON.stringify([scan.running,scan.queued,scan.auto?.time,verifying]);
+          const locked=scan.running || !!scan.queued || verifying;
+          if(manual) manual.disabled=locked;
+          for(const btn of list.querySelectorAll('[data-journal-change]')) btn.disabled=locked;
+          bar.hidden=!scan.running && !verifying;
+          if(verifying) {
+            joined=true;
+            status.textContent='Vérification en cours · '+(p.films||0)+' / '+(p.count||data.pending)+' lots · '+(p.done||0)+' / '+(p.total||data.total)+' fiches';
+            if(p.total) bar.value=100*p.done/p.total;else bar.removeAttribute('value');
+          } else if(scan.running) {
+            const known=Number.isFinite(scan.percent);
+            if(known) bar.value=scan.percent;else bar.removeAttribute('value');
+            status.textContent=(scan.library?'Indexation · '+scan.library:'Indexation de la médiathèque en cours')+(known?' · '+scan.percent.toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':' · progression indisponible');
+          } else {
+            status.textContent=scan.status==='Completed'?'Dernière indexation terminée'+(scan.end?' · '+new Date(scan.end).toLocaleString('fr-FR'):''):
+              'Aucune indexation en cours'+(scan.status?' · dernier état : '+scan.status:'');
+          }
+          note.textContent=verifying?'Les lots validés sont enregistrés au fur et à mesure.':scan.queued?
+            (scan.running?'Vérification programmée après cette analyse. Vous pouvez fermer cette page.':'En attente de disponibilité de Jellyfin pour la vérification automatique.') :
+            scan.auto?.message||'';
+          if((joined&&!verifying || last && !verifying && resultTime!==scan.auto?.time && scan.auto?.time) && !busy) {
+            return operate('history');
+          }
+          if(last!==state) {
+            controls.replaceChildren();
+            if(scan.queued && !verifying) action(controls,'Annuler la vérification automatique',()=>operate('autoCancel',[scan.queued]));
+            else if(scan.running && data.token && !verifying)
+              action(controls,'Vérifier après l’indexation',()=>operate('autoArm',[data.token],
+                'Vérifier une seule fois les '+data.pending+' lots après la fin de cette analyse et restaurer les historiques et coffrets manquants si nécessaire ? Le serveur continuera même si vous fermez la page.'));
+            resultTime=scan.auto?.time;
+            last=state;
+          }
+        } catch {
+          if(session!==journalSession || !active) return;
+          status.textContent='Suivi indisponible · nouvel essai dans 5 secondes';
+          bar.removeAttribute('value');
+        }
+        if(session===journalSession && active) journalTimer=setTimeout(refresh,5000);
+      }
+      refresh();
+    }
     function journal(jobs,data) {
+      let manual;
+      const scanPanel=add(list,'div','','org-row');
+      scanPanel.hidden=true;
       if(data.pending && data.token) {
         const panel=add(list,'div','','org-row');
         add(panel,'b',data.pending+' lots en attente · '+data.total+' fiches');
-        action(panel,'Vérifier tous les lots en attente',()=>operate('verifyAll',[data.token],
+        manual=action(panel,'Vérifier tous les lots en attente',()=>operate('verifyAll',[data.token],
           'Vérifier '+data.pending+' lots ('+data.total+' fiches) et restaurer les historiques et coffrets manquants si nécessaire ? Les annexes absentes ou modifiées seront signalées sans bloquer la validation. Aucun fichier ne sera déplacé.'));
       }
+      scanPanel.hidden=false;
+      watchJournal(scanPanel,data,manual);
       const result=data.verification;
       if(result) {
         const panel=add(list,'div','','org-row');
@@ -669,10 +740,10 @@
         if (['pending','verified','returning'].includes(j.state)) {
           const sync = j.migration && j.state!=='verified';
           action(row,sync?'Vérifier et restaurer les données':'Vérifier',()=>operate('verify',[j.id],
-            sync?'Vérifier les identités, puis restaurer les historiques et les coffrets sauvegardés si nécessaire ?':''));
+            sync?'Vérifier les identités, puis restaurer les historiques et les coffrets sauvegardés si nécessaire ?':'')).setAttribute('data-journal-change','');
         }
         if (['moving','pending','verified','restoring'].includes(j.state))
-          action(row,'Annuler le lot',()=>operate('undo',[j.id],'Restaurer les chemins de ces vidéos ?\n'+j.titles.join('\n')));
+          action(row,'Annuler le lot',()=>operate('undo',[j.id],'Restaurer les chemins de ces vidéos ?\n'+j.titles.join('\n'))).setAttribute('data-journal-change','');
         if (['isolating','isolated'].includes(j.state)) {
           action(row,'Restaurer',()=>operate('restore',[j.id],'Restaurer cette copie ?'));
           if (j.kind==='quality' && j.state==='isolated') versionRemoval(row,j);
@@ -807,6 +878,7 @@
     el('TrackRefresh').onclick=track;
     el('Track').onclick=()=>{stopWatch();section('Track');return track();};
     function section(key) {
+      leaveJournal();
       if(key!=='Track') leaveTracking();
       el('Tracking').hidden=key!=='Track';
       for (const tab of ['Plan','Jobs','Copies','ShowReports','Track'])
@@ -936,7 +1008,7 @@
           } else msg(d.error || d.Error);
           if(['boxMerge','boxRestore','copyIsolate','inspectMedia'].includes(op))
             action(list,'Retour aux doublons',()=>operate(op.startsWith('box')?'copyBoxes':'copies'));
-          if(op==='verifyAll') action(list,'Actualiser le journal',()=>operate('history'));
+          if(['verifyAll','autoArm','autoCancel'].includes(op)) action(list,'Actualiser le journal',()=>operate('history'));
           return;
         }
         if(op==='copyVersions') {
@@ -1156,8 +1228,8 @@
           el('Blocked').checked = !n || ['advanced','versions','anime'].includes(op);
           draw();
           availability(d.blockers);
-        } else if (op==='history' || op==='verifyAll') {
-          msg(d.pending ? 'Vérifiez les lots après la fin de la réindexation Jellyfin.' : d.jobs.length ? 'Aucun lot en attente de vérification.' : 'Aucun lot enregistré.');
+        } else if (['history','verifyAll','autoArm','autoCancel'].includes(op)) {
+          msg(d.pending ? 'Suivi de l’indexation et vérification des lots' : d.jobs.length ? 'Aucun lot en attente de vérification.' : 'Aucun lot enregistré.');
           journal(d.jobs,d);
         } else if (op==='copies'||op==='copyChoice') {
           drawCopies(d);
@@ -1185,7 +1257,7 @@
         el('Mode').disabled=!choices.get(library.value);
         el('Show').disabled=false;
         el('Actions').querySelectorAll('button').forEach(b=>b.disabled=false);
-        if (active && el('Tracking').hidden && !['history','verifyAll'].includes(op) && !(op==='verify' && success)) {
+        if (active && el('Tracking').hidden && !['history','verifyAll','autoArm','autoCancel'].includes(op) && !(op==='verify' && success)) {
           const token=watch;
           timer=setTimeout(()=>indexing(token),500);
         }
@@ -1740,7 +1812,7 @@
       stopWatch();
       poll(watch,!busy);
     });
-    page.addEventListener('pagehide',() => { active=false; leaveTracking(); stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
+    page.addEventListener('pagehide',() => { active=false; leaveJournal(); leaveTracking(); stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
   })();
   </script>
 </div>

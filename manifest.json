@@ -6,15 +6,15 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.17.0.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.18.0.0/plugin/logo.png",
     "versions": [
       {
-        "version": "2.17.0.0",
-        "changelog": "## Jellyfin Organizer 2.17.0\n\nDoublons regroupe les copies par contenu, sépare les bandes-annonces des films et permet de conserver, ignorer ou réexaminer chaque groupe. Comparez les versions HD et 4K ou inspectez les dossiers de séries depuis le même onglet.\n\nPour deux collections TMDb de contenu identique, choisissez la fiche à conserver. Après confirmation, la seconde fiche et ses images sont archivées sans déplacer les films. La restauration est disponible dans le Journal.",
+        "version": "2.18.0.0",
+        "changelog": "## Jellyfin Organizer 2.18.0\n\nLe Journal affiche la progression de l’indexation Jellyfin toutes les cinq secondes. Pendant une analyse, choisissez « Vérifier après l’indexation » pour programmer une vérification unique des lots affichés. Vous pouvez fermer la page ou annuler la programmation avant le démarrage.\n\nLe serveur attend la disponibilité de Jellyfin. Une analyse globale annulée ou en échec, un changement de lots ou un délai de 24 heures annulent la programmation. Les contrôles des fichiers, des identités et des historiques restent actifs.",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.17.0.0/Jellyfin.Plugin.Organizer_2.17.0.0.zip",
-        "checksum": "bbe6af698fd92d2b8dabf8ad7881e22c",
-        "timestamp": "2026-12-26T17:39:30Z"
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.18.0.0/Jellyfin.Plugin.Organizer_2.18.0.0.zip",
+        "checksum": "06c398f6078a2fd1f176ed18b23c9f34",
+        "timestamp": "2026-12-26T17:53:57Z"
       },
       {
         "version": "2.15.0.0",

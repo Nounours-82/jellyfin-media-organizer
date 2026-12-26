@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("2.17.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.18.0.0")]
 namespace Jellyfin.Plugin.Organizer;
 
 public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration { }
@@ -17,6 +17,7 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
     public Plugin(MediaBrowser.Common.Configuration.IApplicationPaths paths,
                   MediaBrowser.Model.Serialization.IXmlSerializer serializer) : base(paths, serializer)
     {
+        ReportsController.ResumeAutomaticVerification();
         if (File.Exists(PendingScan)) _ = RecoverScanAsync();
     }
 

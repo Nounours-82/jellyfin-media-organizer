@@ -221,6 +221,70 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(result["verification"]["issues"][0]["label"],"2")
         self.assertEqual(b.pending_jobs(jobs),[jobs[1]])
 
+    def test_journal_auto_once(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        token=b.pending_token([job])
+        scan=dict(running=True,end="old",status="Completed",percent=45)
+        with patch.object(b,"journal_scan",side_effect=lambda:dict(scan)),patch.object(
+                b,"blockers",return_value=[]) as blocked,patch.object(b,"verify_pending",
+                return_value=dict(verification=dict(validated=1,total=1))) as verify:
+            b.handle("autoArm",[token])
+            self.assertEqual(b.handle("journalStatus",[])["queued"],token)
+            b.handle("autoTick",[])
+            verify.assert_not_called()
+            scan.update(running=False,end="new")
+            blocked.return_value=["Lecture"]
+            b.handle("autoTick",[])
+            verify.assert_not_called()
+            blocked.return_value=[]
+            b.handle("autoTick",[])
+            b.handle("autoTick",[])
+            verify.assert_called_once()
+            self.assertNotIn("queued",b.handle("journalStatus",[]))
+
+    def test_journal_auto_cancel_failure_and_changed_jobs(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        token=b.pending_token([job])
+        scan=dict(running=True,end="old",status="Completed")
+        with patch.object(b,"journal_scan",side_effect=lambda:dict(scan)),patch.object(b,"verify_pending") as verify:
+            b.handle("autoArm",[token])
+            b.handle("autoCancel",[token])
+            b.handle("autoTick",[])
+            b.handle("autoArm",[token])
+            scan.update(running=False,end="new",status="Cancelled")
+            b.handle("autoTick",[])
+            self.assertNotIn("queued",b.handle("journalStatus",[]))
+            scan.update(running=True)
+            b.handle("autoArm",[token])
+            job["state"]="verified"
+            b.save(job)
+            b.handle("autoTick",[])
+            self.assertNotIn("queued",b.handle("journalStatus",[]))
+            verify.assert_not_called()
+
+    def test_journal_library_refresh_requires_stable_idle(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        token=b.pending_token([job])
+        task=dict(Key="RefreshLibrary",State="Idle")
+        library=dict(Name="Séries",RefreshStatus="Active",RefreshProgress=61)
+        responses={"/ScheduledTasks":[task],"/Library/VirtualFolders":[library]}
+        with patch.object(b,"api",side_effect=responses.__getitem__),patch.object(
+                b,"blockers",return_value=[]),patch.object(b,"verify_pending",
+                return_value=dict(verification=dict(validated=1,total=1))) as verify:
+            self.assertEqual(b.journal_scan()["percent"],61)
+            b.handle("autoArm",[token])
+            library["RefreshStatus"]="Idle"
+            b.handle("autoTick",[])
+            verify.assert_not_called()
+            library["RefreshStatus"]="Active"
+            b.handle("autoTick",[])
+            library["RefreshStatus"]="Idle"
+            b.handle("autoTick",[])
+            verify.assert_not_called()
+            with patch.object(b.time,"time",return_value=b.time.time()+6):
+                b.handle("autoTick",[])
+            verify.assert_called_once()
+
     def test_bulk_pause_on_playback(self):
         job=tree.apply(tree.plan(self.show,[self.ep]))
         with patch.object(b,"idle",side_effect=[None,b.BusyError(["Lecture"])]):

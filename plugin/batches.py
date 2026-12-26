@@ -810,7 +810,88 @@ def verify_pending(jobs, ids):
     return history(jobs)
 
 
+def journal_scan():
+    task = next((t for t in api("/ScheduledTasks") if t.get("Key")=="RefreshLibrary"),None)
+    require(task,"Tâche d’indexation indisponible")
+    last = task.get("LastExecutionResult") or {}
+    if task["State"]=="Idle":
+        active=[v for v in api("/Library/VirtualFolders") if v.get("RefreshStatus") in ("Active","Queued","Pending")]
+        if active:
+            return dict(running=True, library=" · ".join(v["Name"] for v in active),
+                        percent=active[0].get("RefreshProgress") if len(active)==1 else None,
+                        end=last.get("EndTimeUtc"), status=last.get("Status"))
+    return dict(running=task["State"]!="Idle", percent=task.get("CurrentProgressPercentage"),
+                end=last.get("EndTimeUtc"), status=last.get("Status"))
+
+
+def journal_status():
+    path=STATE/"journal-auto.json"
+    result=STATE/"journal-auto-result.json"
+    info=journal_scan()
+    if path.exists():
+        info["queued"]=json.loads(path.read_text())["token"]
+    if result.exists():
+        info["auto"]=json.loads(result.read_text())
+    return info
+
+
+def auto_verify(action, ids, jobs):
+    import workflows as w
+    path=STATE/"journal-auto.json"
+    result=STATE/"journal-auto-result.json"
+    pending=pending_jobs(jobs)
+    token=pending_token(pending)
+    def finish(message):
+        w.private_write(result,dict(message=message,time=time.time()))
+        path.unlink(missing_ok=True)
+        return dict(message=message)
+    if action=="autoArm":
+        require(pending and ids==[token],"Lots modifiés. Actualisez le Journal.")
+        scan=journal_scan()
+        require(scan["running"],"L’analyse est terminée. Actualisez le Journal.")
+        require(not path.exists(),"Vérification déjà programmée")
+        w.private_write(path,dict(token=token,previous=scan["end"],created=time.time(),library=scan.get("library")))
+        result.unlink(missing_ok=True)
+        return history(jobs)
+    if not path.exists():
+        return history(jobs) if action=="autoCancel" else {}
+    queued=json.loads(path.read_text())
+    if action=="autoCancel":
+        require(ids==[queued["token"]],"Programmation modifiée")
+        finish("Vérification automatique annulée.")
+        return history(jobs)
+    if time.time()-queued["created"]>86400:
+        return finish("Délai de 24 h dépassé. Vérifiez manuellement les lots.")
+    if not pending or queued["token"]!=token:
+        return finish("Liste des lots modifiée. Vérification automatique annulée.")
+    scan=journal_scan()
+    if scan["running"]:
+        if queued.pop("idleSince",None):
+            w.private_write(path,queued)
+        return {}
+    if queued.get("library") and scan["end"]==queued["previous"]:
+        # Library refreshes have no task result. Require two idle samples.
+        if not queued.get("idleSince"):
+            w.private_write(path,dict(queued,idleSince=time.time()))
+            return {}
+        if time.time()-queued["idleSince"]<5:
+            return {}
+    elif not scan["end"] or scan["end"]==queued["previous"] or scan["status"]!="Completed":
+        return finish("Fin d’analyse non confirmée ou analyse interrompue. Vérification non lancée.")
+    if blockers() or (STATE/"fast-restore.json").exists():
+        return {}
+    # Claim once under operation.lock. A restart must not replay a partially applied batch.
+    finish("Vérification démarrée. En cas d’interruption, consultez le bilan des lots.")
+    try:
+        report=verify_pending(jobs,[token])["verification"]
+    except Exception as exc:
+        return finish("Vérification interrompue · "+str(exc)[:180])
+    return finish(f"Vérification automatique · {report['validated']} / {report['total']} lots validés.")
+
+
 def handle(action, ids):
+    if action=="journalStatus":
+        return journal_status()
     if action=="tracking":
         import tracking, fast_scan
         dashboard = tracking.dashboard()
@@ -827,6 +908,13 @@ def handle(action, ids):
         return maintenance.handle(action, ids)
     jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
                   key=lambda j: -j["date"])
+    if action in ("autoArm","autoCancel","autoTick"):
+        with (STATE/"journal-auto.lock").open("a") as guard:
+            try:
+                fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise RuntimeError("Vérification en cours. Actualisez le Journal.")
+            return auto_verify(action,ids,jobs)
     if action in ("boxAudit","residualMove","residualRestore","fixNumbers"):
         import diagnostics
         return diagnostics.handle(action, ids, jobs)
@@ -922,7 +1010,7 @@ if __name__ == "__main__":
     try:
         require(ROOT.is_mount(), "Montage NAS absent")
         with (STATE/"operation.lock").open("a") as lock:
-            if sys.argv[1] not in ("tracking", "indexing", "treePreview", "filmsPreview", "filmsStatus"):
+            if sys.argv[1] not in ("autoArm","autoCancel","journalStatus","history","tracking", "indexing", "treePreview", "filmsPreview", "filmsStatus"):
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
