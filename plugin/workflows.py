@@ -501,10 +501,14 @@ def capture(rows):
             require(not existing,"Vérifiez la fiche NFO avant de changer d’identité")
             continue
         ids={k:v for k,v in r["providers"].items() if k in ("Tmdb","Imdb","Tvdb") and v}
-        require(info.get("Name") and ids and all((info.get("ProviderIds") or {}).get(k)==v
-                for k,v in ids.items()),"Identité modifiée depuis la simulation")
+        require(info.get("Name") and (r.get("compact") or (ids and all(
+                (info.get("ProviderIds") or {}).get(k)==v for k,v in ids.items()))),
+                "Identité modifiée depuis la simulation")
         if r.get("episode"):
-            require((info.get("ParentIndexNumber"),info.get("IndexNumber"))==(r["season"],r["number"]),
+            found=(info.get("ParentIndexNumber"),info.get("IndexNumber"))
+            expected=(r["season"],r["number"])
+            require(found==expected or (r.get("compact") and
+                    found[0] in (None,expected[0]) and found[1] in (None,expected[1])),
                     "Numéro d’épisode modifié")
         if not existing:
             info["nfo"]=local_nfo(info,r)

@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.11
+
+La confirmation des numérotations compactes fonctionne aussi lorsque les épisodes n'ont pas d'identifiants de fournisseur dans Jellyfin.
+
 ## Jellyfin Organizer 2.19.10
 
 La page Paramètres est la seule entrée Organizer dans le menu. Elle contient un lien vers le tableau de bord, pour éviter deux entrées distinctes.
