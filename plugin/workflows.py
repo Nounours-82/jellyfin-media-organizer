@@ -705,10 +705,13 @@ def finish(job, action, index=None, parents=None, on_sync=None):
         job["state"]="returning"
         b.save(job)
         return {"message":"Retour à contrôler. "+b.refresh(job)}
-    for a,z,s in b.steps(job):
-        if reverse:
-            a,z=z,a
-        require(b.stamp(z)==s and (a==z or not os.path.lexists(a)),"Chemin en conflit : "+str(z))
+    if action=="verify":
+        b.check_files(job,reverse)
+    else:
+        for a,z,s in b.steps(job):
+            if reverse:
+                a,z=z,a
+            require(b.stamp(z)==s and (a==z or not os.path.lexists(a)),"Chemin en conflit : "+str(z))
     if action=="undo" and not reverse and job["state"]=="pending":
         # A wrong provider match must not prevent return to the original path.
         index=lookup_index(job)
@@ -771,7 +774,7 @@ def finish(job, action, index=None, parents=None, on_sync=None):
         restore_groups(parent,saved["groups"],users[0])
     job["state"]="restored" if reverse else "verified"
     b.save(job)
-    return {"message":"Chemins, identités, historiques et coffrets vérifiés."}
+    return {"message":"Chemins, identités, historiques et coffrets vérifiés."+b.warning_summary(job)}
 
 
 def handle(action, ids, jobs):

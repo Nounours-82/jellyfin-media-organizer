@@ -211,7 +211,24 @@ def idle():
         raise BusyError(reasons)
 
 
+def nfs_mount():
+    try:
+        for line in Path("/proc/self/mountinfo").read_text().splitlines():
+            fields, info = line.split(" - ", 1)
+            _, _, device, root, mount, *_ = fields.split()
+            kind, source, *_ = info.split()
+            if mount == str(ROOT) and kind in ("nfs", "nfs4"):
+                major, minor = map(int, device.split(":"))
+                if ROOT.stat().st_dev == os.makedev(major, minor):
+                    return [source, root, os.statvfs(ROOT).f_fsid]
+    except (OSError, AttributeError, ValueError):
+        pass
+    return None
+
+
 def save(job):
+    if job["state"] == "moving" and "storage" not in job:
+        job["storage"] = nfs_mount()
     path = STATE / ("lot-"+job["id"]+".json")
     tmp = path.with_suffix(".tmp")
     with tmp.open("w") as out:
@@ -440,12 +457,65 @@ def refresh(job):
         return "Lancez l’analyse des bibliothèques Jellyfin, puis vérifiez le lot."
 
 
+def same_storage(job, old, current, reverse):
+    mount = nfs_mount()
+    if not mount or ROOT.stat().st_dev != current:
+        return False
+    if "storage" in job:
+        return job["storage"] == mount
+    # Legacy tree journals recorded the series folder inode before the rename.
+    if not job.get("tree"):
+        return False
+    folder = Path(job["source" if reverse else "target"])
+    if folder.parent != ROOT/"Serie" or folder.resolve() != folder:
+        return False
+    info = folder.stat()
+    return info.st_dev == current and any(
+        z == job["target"] and a == job["source"] and sig == [old, info.st_ino]
+        for a,z,sig in job["tree"])
+
+
+def check_files(job, reverse=False, on_file=None):
+    warnings = []
+    remounts = {}
+    for n,(a,z,expected) in enumerate(steps(job),1):
+        if reverse:
+            a,z = z,a
+        sidecar = z.suffix.lower() in org.ASSET_EXTENSIONS | {".vtt", ".trickplay"}
+        reason = None
+        try:
+            actual = stamp(z)
+        except FileNotFoundError:
+            if not sidecar:
+                raise
+            reason = "Absent"
+        else:
+            if actual[1:] != expected[1:]:
+                reason = "Modifié"
+            elif actual[0] != expected[0]:
+                pair = expected[0], actual[0]
+                if pair not in remounts:
+                    remounts[pair] = same_storage(job,*pair,reverse)
+                if not remounts[pair]:
+                    reason = "Stockage différent"
+        if a != z and os.path.lexists(a):
+            reason = "Ancien chemin occupé"
+        if reason:
+            require(sidecar, reason+" : "+str(z))
+            warnings.append(reason+" · "+z.name)
+        if on_file:
+            on_file(n,z)
+    job["sidecarWarnings"] = warnings
+
+
+def warning_summary(job):
+    warnings = job.get("sidecarWarnings", [])
+    return f" Annexes ignorées : {len(warnings)}. Détails dans le Journal." if warnings else ""
+
+
 def verify(job, index, on_check=None):
     total = sum(len(row["files"]) for row in job["rows"])
-    for n, (a, b, expected) in enumerate(steps(job), 1):
-        require(stamp(b) == expected and not os.path.lexists(a), b)
-        if not on_check:
-            progress("check", n, total, b.parent.name)
+    check_files(job, on_file=None if on_check else lambda n,p: progress("check",n,total,p.parent.name))
     waiting, conflicts = [], []
     for n, row in enumerate(job["rows"], 1):
         name = str(destination(row))
@@ -676,6 +746,7 @@ def history(jobs):
     pending = pending_jobs(jobs)
     result = dict(jobs=[dict(id=j["id"], date=j["date"], state=j["state"],
                               migration="snapshots" in j,kind=j.get("kind"),
+                              sidecarWarnings=j.get("sidecarWarnings",[]),
                               series=(j.get("series") or {}).get("name"),
                               titles=[r.get("label") or Path(r.get("target", r["source"])).name for r in j["rows"]])
                         for j in jobs])
@@ -720,8 +791,7 @@ def verify_pending(jobs, ids):
             else:
                 require(job["state"]=="pending","Retour sans sauvegarde · contrôle individuel requis")
                 if job.get("metadata"):
-                    for a,z,s in steps(job):
-                        require(stamp(z)==s and not os.path.lexists(a),"Chemin en conflit : "+str(z))
+                    check_files(job)
                     w.recover_missing(job)
                 verify(job,catalog(),on_check=emit)
             report["validated"] += 1
@@ -828,12 +898,11 @@ def handle(action, ids):
         if action == "verify":
             import workflows
             if job.get("metadata") and job["state"]=="pending":
-                for a,z,s in steps(job):
-                    require(stamp(z)==s and not os.path.lexists(a),"Chemin en conflit : "+str(z))
+                check_files(job)
                 workflows.recover_missing(job)
                 index = catalog()
             verify(job, index)
-            return {"message": "Chemins, fichiers et identifiants externes vérifiés."}
+            return {"message": "Chemins, fichiers et identifiants externes vérifiés."+warning_summary(job)}
         for row in job["rows"]:
             dest = str(destination(row))
             if dest in index:

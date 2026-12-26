@@ -530,7 +530,7 @@
         const panel=add(list,'div','','org-row');
         add(panel,'b',data.pending+' lots en attente · '+data.total+' fiches');
         action(panel,'Vérifier tous les lots en attente',()=>operate('verifyAll',[data.token],
-          'Vérifier '+data.pending+' lots ('+data.total+' fiches) et restaurer les historiques et coffrets manquants si nécessaire ? Les conflits restent à vérifier. Aucun fichier ne sera déplacé.'));
+          'Vérifier '+data.pending+' lots ('+data.total+' fiches) et restaurer les historiques et coffrets manquants si nécessaire ? Les annexes absentes ou modifiées seront signalées sans bloquer la validation. Aucun fichier ne sera déplacé.'));
       }
       const result=data.verification;
       if(result) {
@@ -550,6 +550,11 @@
         const row = add(list,'div','','org-row');
         add(row,'span',states[j.state]||j.state,'org-state '+j.state);
         add(row,'span',new Date(j.date*1000).toLocaleString('fr-FR'),'org-sub');
+        if(j.sidecarWarnings?.length) {
+          const notes=add(row,'details','');
+          add(notes,'summary','Annexes ignorées · '+j.sidecarWarnings.length+' · aucun fichier supprimé');
+          for(const note of j.sidecarWarnings) add(notes,'p',note);
+        }
         if(j.titles.length>4) {
           const details=add(row,'details','');
           add(details,'summary',(j.series||j.titles[0])+' · '+j.titles.length+' fiches');

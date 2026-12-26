@@ -45,6 +45,57 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(self.src.read_bytes(),b"movie")
         self.assertTrue(self.src.with_suffix(".fr.srt").exists())
 
+    def test_missing_and_changed_sidecars_do_not_block(self):
+        self.src.with_suffix(".jpg").touch()
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        video=b.destination(job["rows"][0])
+        video.with_suffix(".jpg").unlink()
+        sub=video.with_suffix(".fr.srt")
+        sub.write_bytes(b"edited")
+        b.check_files(job)
+        self.assertEqual(len(job["sidecarWarnings"]),2)
+        self.assertEqual(sub.read_bytes(),b"edited")
+        with self.assertRaises((RuntimeError,FileNotFoundError)):
+            w.finish(job,"undo")
+        video.write_bytes(b"changed")
+        with self.assertRaises(RuntimeError):
+            b.check_files(job)
+        video.unlink()
+        with self.assertRaises(FileNotFoundError):
+            b.check_files(job)
+
+    def test_legacy_nfs_requires_original_series_and_video(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        job.pop("storage",None)
+        for _,sig in job["rows"][0]["files"]:
+            sig[0]=999
+        job["tree"][-1][2][0]=999
+        with patch.object(b,"nfs_mount",return_value=None),self.assertRaises(RuntimeError):
+            b.check_files(job)
+        with patch.object(b,"nfs_mount",return_value=["nas","/",1]):
+            b.check_files(job)
+            self.assertEqual(job["sidecarWarnings"],[])
+            job["tree"][-1][2][1]+=1
+            with self.assertRaises(RuntimeError):
+                b.check_files(job)
+            job["storage"]=["other","/",1]
+            with self.assertRaises(RuntimeError):
+                b.check_files(job)
+            job["storage"]=["nas","/",1]
+            b.check_files(job)
+            b.destination(job["rows"][0]).write_bytes(b"replaced")
+            with self.assertRaises(RuntimeError):
+                b.check_files(job)
+
+    def test_sidecar_symlink_still_blocked(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        video=b.destination(job["rows"][0])
+        sub=video.with_suffix(".fr.srt")
+        sub.unlink()
+        sub.symlink_to(video)
+        with self.assertRaises(RuntimeError):
+            b.check_files(job)
+
     def test_collision(self):
         self.new.mkdir()
         with self.assertRaises(RuntimeError):
@@ -75,6 +126,7 @@ class TreeTests(unittest.TestCase):
         from collections import defaultdict
         job=tree.apply(tree.plan(self.show,[self.ep]))
         index=defaultdict(list,{str(b.destination(job["rows"][0])):[dict(self.ep,Id="new",SeriesId="newshow")]})
+        b.destination(job["rows"][0]).with_suffix(".fr.srt").unlink()
         before=b.handle("history",[])
         self.assertEqual(before["pending"],1)
         with self.assertRaises(RuntimeError):
@@ -84,6 +136,7 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(result["verification"]["validated"],1)
         self.assertEqual(result["verification"]["items"],1)
         self.assertNotIn("token",result)
+        self.assertEqual(len(b.handle("history",[])["jobs"][0]["sidecarWarnings"]),1)
         self.assertEqual(b.handle("history",[])["jobs"][0]["state"],"verified")
         self.assertFalse(self.src.exists())
 

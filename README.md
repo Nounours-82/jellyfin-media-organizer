@@ -328,3 +328,7 @@ Dans **Rangement → Séries → renommer les dossiers et les épisodes**, consu
 Les séries doivent avoir une année et un identifiant TMDb. Les épisodes doivent déjà se trouver dans des sous-dossiers de saison directs et avoir une numérotation vérifiable. Une collision ou un épisode ambigu exclut la série entière. Une vérification précédente en attente bloque le lancement, mais laisse la simulation accessible.
 
 Chaque série a son propre journal. L’opération renomme les dossiers sur place et conserve les annexes. Une fois la réindexation terminée, vérifiez les lots depuis le journal pour contrôler les identités et restaurer les historiques. Annulez les renommages dans l’ordre inverse des opérations.
+
+### Vérification des annexes
+
+Dans le Journal, les images, sous-titres, fiches NFO et aperçus Trickplay absents ou modifiés sont signalés sans bloquer la vérification. Dépliez « Annexes ignorées » dans le lot pour les consulter. Aucun fichier n’est supprimé. Les liens suspects, conflits vidéo et divergences d’historique restent bloquants. Les retours arrière conservent leurs contrôles stricts. Après remontage NFS, les nouveaux lots vérifient la source du montage. Pour les anciens lots de séries, Organizer compare le numéro de dossier (inode) et les signatures des vidéos.
