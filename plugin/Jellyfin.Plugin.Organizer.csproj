@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyVersion>2.15.1.0</AssemblyVersion>
+    <AssemblyVersion>2.16.0.0</AssemblyVersion>
     <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
     <JellyfinBin Condition="'$(JellyfinBin)' == ''">/usr/lib/jellyfin/bin</JellyfinBin>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <EmbeddedResource Include="Reports.html" LogicalName="OrganizerReports.html" />
-    <None Update="batches.py;bulk_scan.py;fast_scan.py;workflows.py;maintenance.py;report_batch.py;quarantine_cleanup.py;cleanup_series.py;series_batch.py;normalize.py;films_batch.py;tracking.py;series_tree.py;run.py;logo.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="batches.py;bulk_scan.py;fast_scan.py;workflows.py;maintenance.py;report_batch.py;quarantine_cleanup.py;cleanup_series.py;series_batch.py;normalize.py;films_batch.py;tracking.py;series_tree.py;diagnostics.py;run.py;logo.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../jellyfin_organizer.py" Link="jellyfin_organizer.py" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="MediaBrowser.Common" HintPath="$(JellyfinBin)/MediaBrowser.Common.dll" Private="false" />
     <Reference Include="MediaBrowser.Model" HintPath="$(JellyfinBin)/MediaBrowser.Model.dll" Private="false" />

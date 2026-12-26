@@ -608,6 +608,8 @@ def resolve(job, reverse=False, index=None):
         i = index[z][0]
         r["current"] = i["Id"]
         if r.get("episode") and not (reverse and r["workflow"]=="anime"):
+            if reverse and r.get("compact") and i["Id"]==r["item"]:
+                continue
             if (i.get("ParentIndexNumber"),i.get("IndexNumber"))!=(r["season"],r["number"]):
                 conflict.append(r["label"])
                 continue
@@ -626,6 +628,9 @@ def resolve(job, reverse=False, index=None):
         current = i.get("ProviderIds",{})
         if any(current.get(k) and current[k]!=v for k,v in ids.items()):
             conflict.append(r["label"])
+        elif r.get("compact") and not reverse and not ids and any(current.get(k) for k in ("Tmdb","Tvdb","Imdb")):
+            # Number and series identity are checked separately in resolve and finish.
+            continue
         elif not ids or any(not current.get(k) for k in ids):
             if reverse and i["Id"]==r["item"] and not ids:
                 continue

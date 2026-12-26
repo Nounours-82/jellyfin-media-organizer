@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import batches as b
+import diagnostics as diag
 import series_tree as tree
 import workflows as w
 
@@ -95,6 +96,70 @@ class TreeTests(unittest.TestCase):
         sub.symlink_to(video)
         with self.assertRaises(RuntimeError):
             b.check_files(job)
+
+    def test_case_only_rename(self):
+        same=self.src.with_name("title - S01E01.mkv")
+        self.src.rename(same)
+        group=tree.plan(self.show,[dict(self.ep,Path=str(same))])
+        job=tree.apply(group)
+        self.assertTrue((self.new/"Saison 01"/"Title - S01E01.mkv").exists())
+        tree.restore(job)
+        self.assertTrue(same.exists())
+
+    def test_residual_reversible_and_stale(self):
+        residual=self.old.parent/"Residual"
+        residual.mkdir()
+        (residual/"poster.jpg").write_bytes(b"poster")
+        other=dict(self.show,path=str(residual),id="other")
+        with patch.object(w,"shows",return_value=[self.show,other]),patch.object(w,"episodes",return_value=[
+                dict(self.ep,SeriesId=self.show["id"])]),patch.object(b,"QUARANTINE",b.ROOT/".isolated"):
+            preview=b.handle("treePreview",[])["groups"]
+            self.assertEqual(len(preview),1)
+            key=preview[0]["ticket"]
+            (residual/"extra.mkv").touch()
+            with self.assertRaises(RuntimeError):
+                b.handle("residualMove",[key])
+            (residual/"extra.mkv").unlink()
+            (residual/"trailers").mkdir()
+            (residual/"trailers"/"demo.mp4").write_bytes(b"trailer")
+            key=b.handle("treePreview",[])["groups"][0]["ticket"]
+            b.handle("residualMove",[key])
+            self.assertFalse(residual.exists())
+            self.assertTrue(self.src.exists())
+            job=b.handle("history",[])["jobs"][0]
+            self.assertEqual(job["kind"],"residual")
+            residual.mkdir()
+            with self.assertRaises(RuntimeError):
+                b.handle("residualRestore",[job["id"]])
+            residual.rmdir()
+            b.handle("residualRestore",[job["id"]])
+            self.assertEqual((residual/"poster.jpg").read_bytes(),b"poster")
+            self.assertEqual((residual/"trailers"/"demo.mp4").read_bytes(),b"trailer")
+
+    def test_compact_numbering(self):
+        path=self.src.with_name("Old S0101.mkv")
+        self.src.rename(path)
+        path.with_suffix(".nfo").touch()
+        ep=dict(self.ep,Path=str(path),ParentIndexNumber=None,IndexNumber=None,ProviderIds={})
+        with self.assertRaises(RuntimeError):
+            diag.compact(self.show,[dict(ep,IndexNumber=3)])
+        group=diag.compact(self.show,[ep])
+        job=tree.apply(group)
+        new=path.with_name("Old - S01E01.mkv")
+        self.assertTrue(new.with_suffix(".nfo").exists())
+        from collections import defaultdict
+        idx=defaultdict(list,{str(new):[dict(self.ep,Id="new",SeriesId="id")]})
+        w.finish(job,"verify",idx,parents=[self.show])
+        self.assertEqual(job["state"],"verified")
+        tree.restore(job)
+        self.assertTrue(path.exists())
+
+    def test_box_comparison_uses_ids(self):
+        boxes=[dict(Id=i,Name=i,ProviderIds={"Tmdb":"123"}) for i in ("a","b")]
+        film=dict(Id="x",Name="One")
+        for second in ("x","y"):
+            with patch.object(b,"items",side_effect=[boxes,[film],[dict(film,Id=second)]]):
+                self.assertEqual(diag.box_audit()["groups"][0]["identical"],second=="x")
 
     def test_collision(self):
         self.new.mkdir()

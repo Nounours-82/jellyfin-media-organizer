@@ -83,7 +83,9 @@ def plan(show, episodes):
         change(folder,old/f"Saison {season:02d}",folder_id(folder))
     change(old,new,folder_id(old))
     require(changes, "Déjà rangé")
-    names = [name.casefold() for a,z,_ in changes for name in (a,z)]
+    # A case-only change is safe when change() found the destination absent.
+    # A separate rename must never claim either spelling of that path.
+    names = [key for a,z,_ in changes for key in {a.casefold(),z.casefold()}]
     require(len(names)==len(set(names)), "Chemins en collision")
     result = dict(rows=rows, tree=changes, source=str(old), target=str(new), series=show)
     result["token"] = b.identity(result)
@@ -92,7 +94,11 @@ def plan(show, episodes):
 
 def collect():
     shows = w.shows()
-    refs = Counter(s["providers"].get("Tmdb") for s in shows)
+    import diagnostics
+    refs = defaultdict(list)
+    for show in shows:
+        refs[show["providers"].get("Tmdb")].append(show)
+    seen=set()
     groups = defaultdict(list)
     for i in w.episodes():
         if i.get("Path"):
@@ -100,10 +106,27 @@ def collect():
     for n,s in enumerate(shows):
         b.progress("treePreview",n,len(shows),s["name"])
         try:
-            require(refs[s["providers"].get("Tmdb")]==1,"Plusieurs séries avec la même référence")
+            ref=s["providers"].get("Tmdb")
+            require(ref,"Référence TMDb manquante")
+            if len(refs[ref])>1:
+                if ref in seen:
+                    continue
+                seen.add(ref)
+                result=diagnostics.compare(refs[ref], [e for x in refs[ref] for e in groups[x["id"]]])
+                yield dict(source=result.get("keep",s["path"]),reason="Plusieurs séries avec la même référence",
+                           ref=ref,**result)
+                continue
             yield plan(s,groups[s["id"]])
         except (RuntimeError,OSError) as exc:
-            yield dict(source=s["path"],reason=str(exc))
+            problem=dict(source=s["path"],reason=str(exc),showId=s["id"])
+            if str(exc).startswith("Numérotation à confirmer"):
+                try:
+                    repair=diagnostics.compact(s,groups[s["id"]])
+                    problem.update(repair=repair,numberToken=b.identity(repair),
+                                   proposals=[[Path(a).name,Path(z).name] for a,z,_ in repair["tree"]])
+                except (RuntimeError,OSError):
+                    pass
+            yield problem
 
 
 def rename(a,z,sig):
@@ -177,7 +200,7 @@ def handle(action,ids,jobs):
         result=[]
         for group in collect():
             if "reason" in group:
-                result.append(group)
+                result.append({k:v for k,v in group.items() if k not in ("repair","residualStamp","keepSignature","keepVideos","oldId")})
                 continue
             result.append(dict(source=group["source"],target=group["target"],token=group["token"],
                                count=len(group["rows"]),changes=len(group["tree"]),

@@ -288,7 +288,25 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     select('s');
     nodes['#orgMode'].value='treePreview';
     await nodes['#orgMode'].onchange();
-    assert(nodes['#orgMessage'].textContent.includes('1 séries'));
+    assert(nodes['#orgMessage'].textContent.includes('1 série(s) prête(s)'));
+    context.ApiClient.ajax=async()=>({groups:[
+      {source:'/Main',reason:'Plusieurs séries avec la même référence',ref:'123',ticket:'abc',keep:'/Main',residual:'/Old',
+       folders:[{path:'/Main',videos:['episode.mkv'],trailers:[],images:1}]},
+      {source:'/Done',reason:'Déjà rangé'}]});
+    await nodes['#orgMode'].onchange();
+    const [bar,buttons,dup,done]=nodes['#orgList'].children;
+    const filter=bar.children[0];
+    filter.value='Doublons'; filter.onchange();
+    assert(done.hidden && !dup.hidden);
+    dup.children.at(-1).onclick();
+    assert(dup.hidden);
+    filter.value='Ignorées';filter.onchange();
+    assert(!dup.hidden);
+    select('f');
+    nodes['#orgMode'].value='boxAudit';
+    context.ApiClient.ajax=async()=>({groups:[{ref:'87359',identical:true,boxes:[{name:'Saga',titles:['Film']}]}]});
+    await nodes['#orgMode'].onchange();
+    assert(nodes['#orgList'].children[0].children[0].textContent.includes('87359'));
     select('d');
     context.ApiClient.ajax=async()=>({rows:[...rows,{...rows[1],id:'cartoon',library:'Dessin Animé'}],limit:25});
     nodes['#orgMode'].value='plan';

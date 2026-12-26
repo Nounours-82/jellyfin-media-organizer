@@ -332,3 +332,13 @@ Chaque série a son propre journal. L’opération renomme les dossiers sur plac
 ### Vérification des annexes
 
 Dans le Journal, les images, sous-titres, fiches NFO et aperçus Trickplay absents ou modifiés sont signalés sans bloquer la vérification. Dépliez « Annexes ignorées » dans le lot pour les consulter. Aucun fichier n’est supprimé. Les liens suspects, conflits vidéo et divergences d’historique restent bloquants. Les retours arrière conservent leurs contrôles stricts. Après remontage NFS, les nouveaux lots vérifient la source du montage. Pour les anciens lots de séries, Organizer compare le numéro de dossier (inode) et les signatures des vidéos.
+
+### Traiter les anomalies dans Rangement
+
+Dans **Séries → Renommer les dossiers et les épisodes**, le filtre regroupe les fiches partageant une référence TMDb. « Ignorer sur ce navigateur » masque un avertissement sans modifier les fichiers. Utilisez le filtre « Ignorées » pour le réafficher.
+
+Dépliez les dossiers pour comparer leurs vidéos et bandes-annonces. « Isoler le dossier résiduel » est proposé uniquement pour une paire dont un seul dossier contient des vidéos hors bandes-annonces et dont l’autre contient uniquement des images, éventuellement un dossier trailers et ses aperçus, ou est vide. Une nouvelle comparaison précède chaque déplacement. Retrouvez le dossier dans le Journal pour le restaurer si le chemin est libre. Les dossiers contenant des épisodes ne sont jamais fusionnés automatiquement.
+
+Pour S0101 et les autres numéros compacts, contrôlez la liste avant de confirmer. Une réindexation et la vérification du lot dans le Journal suivent le renommage. Vérifiez manuellement les épisodes doubles et les numérotations ambiguës.
+
+Dans **Films → Comparer les collections en double**, les collections de même référence TMDb sont comparées selon les éléments visibles du profil administrateur. Cette consultation ne modifie aucun coffret.

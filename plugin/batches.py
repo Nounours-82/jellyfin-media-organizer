@@ -827,6 +827,9 @@ def handle(action, ids):
         return maintenance.handle(action, ids)
     jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
                   key=lambda j: -j["date"])
+    if action in ("boxAudit","residualMove","residualRestore","fixNumbers"):
+        import diagnostics
+        return diagnostics.handle(action, ids, jobs)
     if action in ("treePreview","treeRun"):
         import series_tree
         return series_tree.handle(action, ids, jobs)
