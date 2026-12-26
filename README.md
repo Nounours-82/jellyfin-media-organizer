@@ -357,3 +357,11 @@ Les versions, bandes-annonces et copies mises en quarantaine depuis Doublons peu
 Ouvrez **Journal** pendant l’analyse. La progression provient de Jellyfin et se met à jour toutes les cinq secondes. Si Jellyfin ne fournit pas de pourcentage, la barre reste indéterminée. « Vérifier après l’indexation » programme une seule vérification sur le serveur, y compris si vous fermez la page. « Annuler la vérification automatique » retire la demande avant son démarrage.
 
 Le serveur attend la réussite de la tâche globale ou, pour une analyse limitée à une bibliothèque sans bilan de tâche, deux observations de repos espacées de cinq secondes. Il attend aussi la fin des lectures et des autres tâches. La programmation expire après 24 heures ou si la liste des lots change. La vérification applique les mêmes protections que la vérification manuelle et peut restaurer les historiques et coffrets manquants. Consultez le bilan avant de réessayer après une interruption.
+
+### Travailler depuis Rangement
+
+Le panneau d’activité affiche l’état de Jellyfin, les lots en attente et leur dernier bilan. Dépliez le compteur pour voir les séries concernées et vérifier les fiches du dernier lot à la demande. L’indexation rapide peut cibler une médiathèque ou tout le serveur selon le périmètre choisi. Les boutons de vérification immédiate ou différée concernent toujours tous les lots en attente. Chaque lancement demande confirmation.
+
+Choisissez une médiathèque pour afficher ses raccourcis. Le périmètre « Films et animations » réunit les bibliothèques de films compatibles pour le rangement simple, l’identification et la comparaison des versions. Les sélections, filtres et positions sont séparés par traitement et par médiathèque dans la page. Les résultats d’un plan partagé sont réutilisés pendant une minute. « Actualiser » force une nouvelle lecture. Le serveur recalcule les choix avant toute intervention.
+
+Le suivi utilise un index local des résumés de lots. Il relit les journaux modifiés, sans y recopier les historiques des utilisateurs. Les onglets Suivi, Journal et Rapports restent disponibles pour le détail.

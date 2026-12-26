@@ -18,6 +18,17 @@ public sealed class ReportsController : ControllerBase
     private const string Root = "/var/lib/jellyfin/organizer/reports";
     private static volatile string progress = "{}";
 
+    [HttpGet("workspace")]
+    public async Task<IActionResult> Workspace()
+    {
+        string result = await RunAsync("workspace", Array.Empty<string>(), true);
+        if (result == null) return StatusCode(500);
+        using var data = JsonDocument.Parse(result);
+        var summary = JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, JsonElement>>(data.RootElement);
+        summary["progress"] = JsonSerializer.Deserialize<JsonElement>(progress);
+        return Content(JsonSerializer.Serialize(summary), "application/json");
+    }
+
     [HttpGet("version")]
     public IActionResult VersionInfo() => Ok(new { version = typeof(Plugin).Assembly.GetName().Version.ToString() });
 

@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync(__dirname + '/Reports.html', 'utf8');
 const nodes = {};
 class Element {
-    constructor() { this.value = ''; this.children = []; this.style = {}; }
+    constructor() { this.dataset={}; this.value = ''; this.children = []; this.style = {}; }
     add(option) { this.appendChild(option); this.value ||= option.value; }
     appendChild(n) { n.parent=this; this.children.push(n); }
     remove() { this.parent.children=this.parent.children.filter(c=>c!==this); }
@@ -35,7 +35,7 @@ const rows = Array.from({length: 6}, (_, i) => ({
 let tick;
 const context = {
     setTimeout: fn => { tick=fn; return 1; }, clearTimeout: () => { tick=null; },
-    window: {confirm: () => false},
+    window: {confirm: () => false, setTimeout:()=>2, clearTimeout:()=>{}},
     document: {querySelector: s => nodes[s] ||= new Element(), createElement: () => new Element()},
     ApiClient: {getUrl: s => s, ajax: async opts => {
         request.push(opts);
@@ -62,7 +62,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(request.length,0);
     await nodes['#orgPlan'].onclick();
     assert.equal(request.length,0);
-    assert.deepEqual(nodes['#orgLibrary'].children.slice(1).map(x=>x.textContent),['Cinéma','Dessins','Séries']);
+    assert.deepEqual(nodes['#orgLibrary'].children.slice(1).map(x=>x.textContent),['Cinéma','Dessins','Séries','Films et animations · 2 médiathèques']);
     assert(nodes['#orgMode'].disabled);
     select('d');
     assert.deepEqual(nodes['#orgMode'].children.map(x=>x.value),['','plan','advanced','versions']);
@@ -79,8 +79,10 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     nodes['#orgPick'].onclick();
     assert.match(nodes['#orgAvailability'].textContent,/51,17 %/);
     assert(nodes['#orgApply'].disabled);
-    context.ApiClient.ajax = async () => ({blockers:[]});
-    await tick();
+    const oldGet=context.ApiClient.getJSON;
+    context.ApiClient.getJSON=async()=>({lots:[],blockers:[],pending:0});
+    await nodes['#orgDeskRefresh'].onclick();
+    context.ApiClient.getJSON=oldGet;
     assert(!nodes['#orgApply'].disabled);
     assert.match(nodes['#orgAvailability'].textContent,/disponible/);
     context.window.confirm = () => true;
@@ -89,8 +91,9 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.equal(nodes['#orgSelected'].textContent,3);
     assert(nodes['#orgApply'].disabled);
     assert.match(nodes['#orgAvailability'].textContent,/Lecture en cours/);
-    context.ApiClient.ajax = async () => ({blockers:[]});
-    await tick();
+    context.ApiClient.getJSON=async()=>({lots:[],blockers:[],pending:0});
+    await nodes['#orgDeskRefresh'].onclick();
+    context.ApiClient.getJSON=oldGet;
     context.ApiClient.ajax = ajax;
     context.window.confirm = () => false;
     nodes['#orgPick'].onclick();
@@ -110,6 +113,8 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     assert.match(nodes['#orgApply'].textContent,/1\/25/);
     nodes['#orgClear'].onclick();
     assert(nodes['#orgApply'].disabled);
+    nodes['#orgFilter'].value='';
+    nodes['#orgFilter'].oninput();
     for (let i=6; i<=83; i++) rows.push({...rows[1],id:'id'+i,target:'film'+i});
     await nodes['#orgReplan'].onclick();
     nodes['#orgBlocked'].checked = true;
@@ -135,12 +140,11 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     await pending;
     assert.equal(nodes['#orgPercent'].textContent,'100 %');
     context.ApiClient.ajax = async () => ({total:3,done:2,issue:'En attente'});
-    await tick();
-    assert.equal(nodes['#orgPercent'].textContent,'66 %');
-    assert.match(nodes['#orgDetail'].textContent,/2 \/ 3 fiches/);
+    await nodes['#orgDeskIndex'].onclick();
+    assert.match(nodes['#orgDeskIndexInfo'].textContent,/2 \/ 3 fiches/);
     context.ApiClient.ajax = async () => ({total:3,done:3});
-    await tick();
-    assert.equal(nodes['#orgPhase'].textContent,'Réindexation terminée');
+    await nodes['#orgDeskIndex'].onclick();
+    assert.match(nodes['#orgDeskIndexInfo'].textContent,/Réindexation terminée/);
     tick=null;
     assert.equal(tick,null);
     context.ApiClient.ajax = async () => ({error:'Conflit'});
@@ -469,6 +473,37 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
       assert.equal(queued,token);
       await panel().children.at(-1).children[0].onclick();
       assert.equal(queued,null);
+    }
+    {
+      let reads=0;
+      const stats={lots:[{label:'Exemple',libraries:['Serie'],count:3}],token:'b'.repeat(64),pending:1,total:3,blockers:[]};
+      context.ApiClient.getJSON=async url=>url.endsWith('VirtualFolders')?folders:stats;
+      context.ApiClient.ajax=async opts=>{
+        if(opts.url.endsWith('/plan')) reads++;
+        return {rows:[{...rows[1],id:'main'},{...rows[2],id:'other',library:'Dessin Animé'}],limit:25};
+      };
+      await nodes['#orgPlan'].onclick();
+      select('f');
+      nodes['#orgMode'].value='plan';
+      await nodes['#orgMode'].onchange();
+      await nodes['#orgDeskRefresh'].onclick();
+      assert.match(nodes['#orgDeskCount'].textContent,/3 fiches/);
+      nodes['#orgFilter'].value='film1';
+      nodes['#orgFilter'].oninput();
+      nodes['#orgAll'].onclick();
+      const before=reads;
+      select('d');
+      assert.equal(nodes['#orgSelected'].textContent,0);
+      assert.equal(nodes['#orgList'].children[0].orgId,'other');
+      select('movies:*');
+      assert.equal(nodes['#orgReady'].textContent,2);
+      select('f');
+      assert.equal(reads,before);
+      assert.equal(nodes['#orgFilter'].value,'film1');
+      assert.equal(nodes['#orgSelected'].textContent,1);
+      assert.equal(nodes['#orgList'].children[0].orgId,'main');
+      await nodes['#orgReplan'].onclick();
+      assert.equal(reads,before+1);
     }
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');

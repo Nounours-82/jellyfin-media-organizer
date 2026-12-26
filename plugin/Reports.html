@@ -7,6 +7,18 @@
         #organizerReportsPage .org-wrap *{box-sizing:border-box}
         #organizerReportsPage [hidden]{display:none!important}
         #organizerReportsPage .org-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        #organizerReportsPage #orgDesk{margin-top:14px;padding:14px 16px;border:1px solid #2e465d;border-radius:14px;background:#112437}
+        #organizerReportsPage .org-live{flex:1 1 200px;min-width:0}
+        #organizerReportsPage #orgDeskState{color:#8ce5dc;font-size:15px}
+        #organizerReportsPage #orgDeskBar{width:100%;accent-color:#58ded9;display:block}
+        #organizerReportsPage #orgDeskDetails{max-width:100%;font-size:14px}
+        #organizerReportsPage #orgDeskDetails[open]{flex:1 0 100%;order:5}
+        #organizerReportsPage #orgDeskRows{max-height:210px;overflow:auto}
+        #organizerReportsPage #orgDeskFeedback:not(:empty){padding-top:10px;font-size:14px;color:#ffe0a2}
+        #organizerReportsPage #orgQuick{gap:7px;margin:12px 0}
+        #organizerReportsPage #orgQuick button{padding:7px 12px;min-height:34px;background:transparent;border-color:#38526b;font-size:13px}
+        #organizerReportsPage #orgQuick button[aria-pressed=true]{background:#143d4c;color:var(--accent);border-color:#3997a6}
+        #organizerReportsPage #orgDeskScan{align-self:flex-end}
         #organizerReportsPage .org-head{margin:0 0 22px}
         #organizerReportsPage #orgVersion{display:inline-block;vertical-align:middle;margin-left:6px;border:1px solid #335968;border-radius:20px;padding:3px 9px;background:#102e3d;color:var(--accent);font:600 13px/1.3 system-ui;letter-spacing:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
         #organizerReportsPage .org-symbol{display:grid;place-items:center;width:50px;height:50px;border-radius:15px;background:linear-gradient(135deg,#7954d9,#139ec1);flex:none}
@@ -78,9 +90,19 @@
         #organizerReportsPage #orgBar:indeterminate::-webkit-progress-bar{background:transparent}
         #organizerReportsPage #orgDetail{overflow-wrap:anywhere}
         @keyframes orgWait{to{background-position:-250% 0}}
+        #organizerReportsPage #orgSummary{margin:10px 0;gap:8px}
+        #organizerReportsPage #orgSummary .org-card{display:flex;align-items:center;gap:9px;padding:7px 12px;border-radius:9px}
+        #organizerReportsPage #orgSummary strong{font-size:20px}
+        #organizerReportsPage #orgMessage{margin:9px 0}
+        #organizerReportsPage #orgDesk summary{cursor:pointer}
         @media(prefers-reduced-motion:reduce){#organizerReportsPage #orgBar:indeterminate{animation:none}}
         @media(max-width:720px){
-          #organizerReportsPage #orgActions{display:grid;grid-template-columns:1fr 1fr}
+          #organizerReportsPage #orgActions{flex-wrap:nowrap;overflow-x:auto}
+          #organizerReportsPage #orgActions button{flex:0 0 auto}
+          #organizerReportsPage #orgSummary .org-card{display:block;overflow-wrap:anywhere;padding:6px}
+          #organizerReportsPage #orgQuick{flex-wrap:nowrap;overflow:auto}
+          #organizerReportsPage #orgQuick button{flex:none}
+          #organizerReportsPage #orgDesk{padding:10px}
           #organizerReportsPage .org-wrap button{font-size:13px;padding:9px}
           #organizerReportsPage .org-line{gap:7px}
           #organizerReportsPage .org-card{padding:9px 6px;font-size:11px;overflow-wrap:anywhere}
@@ -105,6 +127,25 @@
           <button type="button" id="orgJobs">Journal</button>
           <button type="button" id="orgShowReports">Rapports</button>
         </nav>
+        <section id="orgDesk" aria-label="Activité des médiathèques">
+          <div class="org-line">
+            <div class="org-live">
+              <strong id="orgDeskState">Lecture de l’activité…</strong>
+              <progress id="orgDeskBar" max="100" aria-label="Progression du traitement" hidden></progress>
+              <div id="orgDeskHint" class="org-sub"></div>
+            </div>
+            <details id="orgDeskDetails">
+              <summary id="orgDeskCount">Lots en attente</summary>
+              <div id="orgDeskRows"></div>
+              <button type="button" id="orgDeskIndex" hidden>Contrôler les fiches du dernier lot</button>
+              <div id="orgDeskIndexInfo" class="org-sub" role="status"></div>
+            </details>
+            <button type="button" id="orgDeskVerify" class="button-submit" hidden>Vérifier tous les lots</button>
+            <button type="button" id="orgDeskAuto" hidden>Vérifier après l’indexation</button>
+            <button type="button" id="orgDeskRefresh" title="Actualiser le suivi" aria-label="Actualiser le suivi">↻</button>
+          </div>
+          <div id="orgDeskFeedback" role="status"></div>
+        </section>
         <section id="orgTracking" hidden>
           <div class="org-line"><h2 style="flex:1">Suivi des traitements</h2>
             <button type="button" class="raised" id="orgTrackRefresh">Actualiser</button>
@@ -142,8 +183,10 @@
               <label class="org-field" id="orgShowField" hidden>Série
                 <select id="orgShow"></select>
               </label>
+              <button type="button" id="orgDeskScan" disabled>Indexer cette médiathèque</button>
               <button type="button" id="orgIdentifyAnime" hidden>Choisir la série</button>
             </div>
+            <div id="orgQuick" class="org-line"></div>
             <dialog id="orgFinder" aria-labelledby="orgFinderTitle">
               <strong id="orgFinderTitle">Identifier avec TMDb</strong>
               <p id="orgSubject"></p>
@@ -326,26 +369,17 @@
         notice.textContent='Jellyfin est disponible. Vérifiez votre sélection puis cliquez sur Ranger.';
       }
     }
-    async function indexing(token) {
-      if (!active || token!==watch || busy) return;
-      let p;
-      try { p=await request('indexing',[]); } catch { p={error:true}; }
-      if (!active || token!==watch || busy) return;
-      availability(p.blockers);
-      if (p.error || p.Error) {
-        if (blocked) el('Availability').textContent='Suivi de Jellyfin indisponible. Nouvelle tentative dans 5 secondes.';
-        el('Detail').textContent='Suivi temporairement indisponible…';
-      } else if (p.total) {
-        const ready=p.done===p.total;
-        showProgress({phase:ready?'Réindexation terminée':p.conflicts?'Identité à contrôler':'Réindexation Jellyfin',done:p.done,total:p.total});
-        el('Detail').textContent=p.done+' / '+p.total+' fiches reconnues · '+(ready?'Ouvrez le journal pour vérifier le lot.':p.issue);
-        if (ready && el('Controls').hidden) return;
-      } else {
-        el('Progress').hidden=true;
-        if (el('Controls').hidden) return;
-      }
-      timer=setTimeout(()=>indexing(token),5000);
-    }
+    el('DeskIndex').onclick=async()=>{
+      const btn=el('DeskIndex'), info=el('DeskIndexInfo');
+      if(btn.disabled || busy || deskAction) return;
+      btn.disabled=true;
+      info.textContent='Contrôle des fiches du dernier lot…';
+      try {
+        const p=await request('indexing',[]);
+        info.textContent=p.error || (p.total?p.done+' / '+p.total+' fiches reconnues · '+(p.done===p.total?'Réindexation terminée':p.issue):'Aucun lot en attente.');
+      } catch {info.textContent='Contrôle indisponible. Réessayez.';}
+      finally {btn.disabled=false;}
+    };
     function stopWatch() {
       ++watch;
       clearTimeout(timer);
@@ -497,7 +531,7 @@
         ignored:['Ignorés',groups.filter(g=>g.decision==='ignored')]};
       for(const [key,[name,rows]] of Object.entries(filters)) add(select,'option',name+' · '+rows.length).value=key;
       select.value=copyFilter;
-      select.onchange=()=>{copyFilter=select.value;list.replaceChildren();duplicateMenu('copies');drawCopies(d);};
+      select.onchange=()=>{copyFilter=select.value;list.replaceChildren();if(!d.local) duplicateMenu('copies');drawCopies(d);};
       action(tools,'Relancer l’analyse',()=>operate('inspectMedia',[],'Rechercher les nouvelles copies dans la médiathèque ? Cette analyse peut durer plusieurs minutes.'));
       if(d.report) add(list,'p',label(d.report)+' · Les choix de conservation et d’ignorance ne déplacent aucun fichier.','org-sub');
       if(!filters[copyFilter][1].length) add(list,'p','Aucun groupe dans ce filtre.','org-sub');
@@ -877,7 +911,141 @@
     }
     el('TrackRefresh').onclick=track;
     el('Track').onclick=()=>{stopWatch();section('Track');return track();};
+    // Shared controls keep the current plan and selection mounted during maintenance.
+    let sectionKey='Plan', deskTimer, deskEpoch=0, deskData, deskAction='', deskScan=false;
+    const sharedPlans=['plan','advanced','versions'];
+    const plans=new Map(), drafts=new Map();
+    let shownPlan='', shownLibrary='', lastPlan=null;
+    const draftKey=(lib,op)=>lib+'|'+op;
+    function rememberPlan() {
+      if(!shownPlan) return;
+      drafts.set(draftKey(shownLibrary,shownPlan),{ids:[...selected],filter:el('Filter').value,
+        excluded:el('Blocked').checked,top:list.scrollTop,scope});
+      shownPlan='';
+    }
+    function forgetPlans() {plans.clear();}
+    function stopDesk() {
+      ++deskEpoch;
+      if(deskTimer!=null) window.clearTimeout(deskTimer);
+      deskTimer=null;
+    }
+    function syncDeskButtons() {
+      const d=deskData, enabled=!!d && !busy && !deskAction;
+      const root=choices.get(library.value);
+      const globalScope=!library.value && choices.size>0;
+      const target=globalScope || (!!root && root!=='*' && /^[a-f0-9]{32}$/i.test(library.value));
+      el('DeskScan').hidden=root==='*' || (library.value && !root);
+      el('DeskScan').disabled=!enabled || !target || deskScan || d.running || !!d.blockers?.length || !!d.queued;
+      el('DeskScan').textContent=deskScan?'Indexation en cours…':globalScope?'Indexer tout le serveur':'Indexer cette médiathèque';
+      el('DeskVerify').disabled=!enabled || !d.pending || d.running || deskScan || !!d.queued || !!d.blockers?.length;
+      el('DeskVerify').hidden=!d?.pending || !!d.running || !!d.queued;
+      el('DeskAuto').hidden=!d?.queued && !(d?.running && d.pending);
+      el('DeskAuto').disabled=!enabled;
+      el('DeskAuto').textContent=d?.queued?'Annuler la programmation':'Vérifier après l’indexation';
+      el('DeskRefresh').disabled=busy || !!deskAction;
+    }
+    function paintDesk(d,p) {
+      deskData=d;
+      const verifying=p?.phase==='verifyAll';
+      const bar=el('DeskBar');
+      const pct=verifying && p.total?100*p.done/p.total:d.percent;
+      const running=verifying || d.running || deskScan;
+      bar.hidden=!running;
+      if(Number.isFinite(pct)) bar.value=pct;else bar.removeAttribute('value');
+      el('DeskState').textContent=(verifying?'Vérification des lots':running?'Indexation · '+(d.library||'Jellyfin'):
+        d.blockers?.length?d.blockers.join(' · '):'Jellyfin disponible')+
+        (running && Number.isFinite(pct)?' · '+pct.toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'');
+      el('DeskCount').textContent=d.pending?d.pending+' lots en attente · '+d.total+' fiches':'Aucun lot en attente';
+      el('DeskHint').textContent=d.queued?'Vérification programmée sur le serveur':verifying?
+        (p.done||0)+' / '+(p.total||0)+' fiches':d.pending?'Tous les lots en attente, toutes médiathèques confondues':
+        d.last?.ended?'Dernier bilan · '+d.last.validated+' / '+d.last.total+' lots validés':'';
+      el('DeskIndex').hidden=!d.pending || running;
+      const box=el('DeskRows');
+      const version=JSON.stringify([d.token,d.last?.ended,d.auto?.time]);
+      if(box.dataset.version!==version) {
+        box.dataset.version=version;
+        el('DeskIndexInfo').textContent='';
+        box.replaceChildren();
+        const problems=new Map((d.last?.issues||[]).map(x=>[x.id,x.reason]));
+        for(const job of d.lots) {
+          const line=add(box,'div','','org-row');
+          add(line,'b',(job.label||job.libraries.join(', ')||'Lot')+' · '+job.count+' fiches');
+          if(problems.has(job.id)) add(line,'div','Dernier contrôle · '+problems.get(job.id),'org-sub');
+        }
+        if(d.auto?.message) add(box,'p',d.auto.message,'org-sub');
+        if(!d.pending && d.last) add(box,'p',d.last.items+' fiches validées au dernier contrôle groupé.');
+      }
+      syncDeskButtons();
+      if(verifying) el('DeskVerify').disabled=true;
+      if(!el('Controls').hidden) availability(d.blockers);
+    }
+    async function refreshDesk() {
+      stopDesk();
+      if(!active || sectionKey!=='Plan') return;
+      const epoch=deskEpoch;
+      let delay=30000;
+      try {
+        const d=await ApiClient.getJSON(ApiClient.getUrl('Organizer/Reports/workspace'));
+        const p=d?.progress;
+        if(epoch!==deskEpoch || !active) return;
+        if(!Array.isArray(d?.lots)) throw Error();
+        paintDesk(d,p);
+        delay=deskScan || d.running || d.queued || d.blockers?.length || p?.phase?5000:30000;
+      } catch {
+        if(epoch!==deskEpoch) return;
+        deskData=null;
+        el('DeskState').textContent='Suivi indisponible · réessai automatique';
+        el('DeskBar').hidden=true;
+        syncDeskButtons();
+      }
+      if(epoch===deskEpoch && active) deskTimer=window.setTimeout(refreshDesk,delay);
+    }
+    async function deskRun(op) {
+      if(!deskData || busy || deskAction) return;
+      const d=deskData, scan=op==='fastScan';
+      const folder=library.value;
+      if(scan && folder && (!choices.get(folder) || !/^[a-f0-9]{32}$/i.test(folder))) return;
+      const title=folder?Array.from(library.children).find(o=>o.value===folder)?.textContent:'Toutes les médiathèques vidéo du serveur';
+      const question=scan?'Lancer une indexation rapide de « '+title+' » ? Les aperçus et chapitres seront différés.':
+        op==='autoCancel'?'Annuler uniquement la vérification programmée ?':
+        'Vérifier '+d.pending+' lots de toutes les médiathèques ('+d.total+' fiches) '+(op==='autoArm'?'après cette indexation':'maintenant')+' et restaurer les historiques et coffrets manquants si nécessaire ?';
+      if(!window.confirm(question)) return;
+      if(scan) deskScan=true;else deskAction=op;
+      const feedback=el('DeskFeedback');
+      feedback.textContent=scan?'Indexation demandée · '+title:'Traitement en cours…';
+      syncDeskButtons();
+      forgetPlans();
+      const task=request(op,scan && !folder?[]:[scan?folder:op==='autoCancel'?d.queued:d.token]);
+      refreshDesk();
+      try {
+        const r=await task;
+        if(r.error || r.Error) feedback.textContent=r.error||r.Error;
+        else if(op==='verifyAll') {
+          const v=r.verification;
+          feedback.textContent=v.validated+' / '+v.total+' lots validés · '+v.items+' fiches'+(v.paused?' · '+v.paused:'');
+          if(v.issues?.length) el('DeskDetails').open=true;
+        } else if(scan) {
+          const outcome={finished:'terminée',idle:'terminée',cancelled:'annulée',failed:'échec',timeout:'délai dépassé',unconfirmed:'fin non confirmée'};
+          feedback.textContent='Indexation · '+title+' · '+(r.message||outcome[r.phase]||'vérifiez le suivi');
+        }
+        else feedback.textContent=op==='autoArm'?'Vérification programmée. Vous pouvez fermer cette page.':'Programmation annulée.';
+      } catch {feedback.textContent='Réponse interrompue. Actualisez le suivi avant de recommencer.';}
+      finally {
+        if(scan) deskScan=false;else deskAction='';
+        syncDeskButtons();
+        refreshDesk();
+      }
+    }
+    el('DeskRefresh').onclick=refreshDesk;
+    el('DeskScan').onclick=()=>deskRun('fastScan');
+    el('DeskVerify').onclick=()=>deskRun('verifyAll');
+    el('DeskAuto').onclick=()=>deskRun(deskData?.queued?'autoCancel':'autoArm');
+
     function section(key) {
+      sectionKey=key;
+      el('Desk').hidden=key!=='Plan';
+      if(key!=='Plan') {stopDesk();rememberPlan();}
+
       leaveJournal();
       if(key!=='Track') leaveTracking();
       el('Tracking').hidden=key!=='Track';
@@ -912,6 +1080,7 @@
     };
     function updateIdentification(saved,key) {
       const chosen=new Set(plan.filter(r=>selected.has(r.id)).map(r=>r.key||r.source));
+      forgetPlans();
       plan=selectedRows(saved.rows);
       selected.clear();
       for (const r of plan) {
@@ -960,17 +1129,27 @@
               busy=false;
               if (active && saving===searchSeq) {
                 stopWatch();
-                const token=watch;
-                timer=setTimeout(()=>indexing(token),500);
+                refreshDesk();
               }
             }
           });
         }
       } catch { if (id===searchSeq) hits.textContent='Recherche indisponible.'; }
     };
-    async function operate(op,ids=[],question='') {
-      if (busy || (question && !window.confirm(question))) return;
+    async function operate(op,ids=[],question='',reuse=false) {
+      if (busy || deskAction || (question && !window.confirm(question))) return;
+      if(sectionKey==='Plan') stopDesk();
+      rememberPlan();
+      const local=['localCopies','localFolders','localQuality'].includes(op) || (op==='copyChoice' && sectionKey==='Plan');
+      const localOp={localCopies:'copies',localFolders:'treePreview',localQuality:'quality'}[op];
+      const requested=op;
+      if(localOp) op=localOp;
+      const writes=['apply','migrate','verify','verifyAll','undo','prefer','treeRun','seriesRun','filmsRun','fixNumbers','residualMove','residualRestore','boxMerge','boxRestore','copyIsolate','restore','purge','isolate','discardVersion'];
+      const stay=writes.includes(op) && sectionKey==='Plan';
+      if(writes.includes(op)) {forgetPlans();el('DeskFeedback').textContent='';}
+      if(local || stay) section('Plan');
       busy = true;
+      syncDeskButtons();
       stopWatch();
       el('Availability').hidden=true;
       blocked=false;
@@ -981,8 +1160,12 @@
         const token = watch;
         timer = setTimeout(()=>poll(token),200);
       }
-      const hub=op in duplicatePages || op==='copyChoice';
-      section(hub?'Copies':planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : 'Jobs');
+      const hub=!local && (op in duplicatePages || op==='copyChoice');
+      if(!local && !stay) section(hub?'Copies':planModes.includes(op) || op==='shows' || op==='boxAudit' || op==='quality' || /^(films|series|tree)(Preview|Status|Run)$/.test(op) ? 'Plan' : 'Jobs');
+      for(const btn of el('Quick').children) {
+        btn.disabled=true;
+        btn.setAttribute('aria-pressed',String(btn.orgOp===requested));
+      }
       library.disabled=el('Mode').disabled=el('Show').disabled=busy;
       el('ShowField').hidden=!['episodes','shows'].includes(op);
       el('IdentifyAnime').hidden=op!=='anime';
@@ -994,11 +1177,21 @@
       msg(op==='plan' ? 'Vérification des films et des destinations…' : '');
       let success = false;
       try {
-        const d = await request(duplicateOps[op]||op,ids);
+        const cached=reuse && plans.get(op);
+        const hit=cached && Date.now()-cached.time<60000;
+        const d = hit?cached.data:await request(duplicateOps[op]||op,ids);
+        if(!hit && sharedPlans.includes(op) && d.rows) plans.set(op,{data:d,time:Date.now()});
+        if(local && ['copies','copyChoice'].includes(op) && d.groups) {
+          const root=choices.get(library.value);
+          d.groups=d.groups.filter(g=>g.files.some(f=>inScope(f.path.split('/')[3],root)));
+          d.local=true;
+        }
+        if(local && op==='treePreview' && d.groups) d.groups=d.groups.filter(g=>g.folders);
         if(hub) duplicateMenu(op==='copyChoice'?'copies':op);
         if (d.error || d.Error) {
           if (d.blockers?.length && ['apply','migrate'].includes(op)) {
             section('Plan');
+            shownPlan=mode;shownLibrary=library.value;
             el('ShowField').hidden=mode!=='episodes';
             el('IdentifyAnime').hidden=mode!=='anime';
             el('Summary').hidden=el('FilterBar').hidden=el('Controls').hidden=false;
@@ -1068,11 +1261,11 @@
             }
             filter.value=records.some(x=>matches(x,previous))?previous:'Toutes';
             for(const x of records) x.row.hidden=!matches(x,filter.value);
-            line.hidden=op==='copyFolders'||!['Toutes','Prêtes'].includes(filter.value);
+            line.hidden=(local||op==='copyFolders')||!['Toutes','Prêtes'].includes(filter.value);
           }
           filter.onchange=updateFilter;
-          action(bar,'Actualiser',()=>operate(op));
-          msg(op==='copyFolders'?d.groups.length+' groupes de dossiers à comparer · les épisodes restent en place':eligible.length+' série(s) prête(s) sur '+d.groups.length+' groupes · Les dossiers de même référence sont regroupés.');
+          action(bar,'Actualiser',()=>operate(requested));
+          msg((local||op==='copyFolders')?d.groups.length+' groupes de dossiers à comparer · les épisodes restent en place':eligible.length+' série(s) prête(s) sur '+d.groups.length+' groupes · Les dossiers de même référence sont regroupés.');
           if(d.pending) add(list,'p','Simulation uniquement. Terminez les vérifications en attente dans le journal avant de renommer les dossiers.','org-warn');
           const line=add(list,'div','','org-line');
           const pick=action(line,'Tout cocher',()=>{
@@ -1199,7 +1392,7 @@
           for(const issue of d.issues) add(list,'p',issue,'org-warn');
           for(const g of d.groups) add(list,'div',g.name+' · '+g.count+' épisodes · '+(g.verified?'Vérifié':g.job?'À vérifier':'À déplacer'),'org-row');
         } else if (op==='quality') {
-          compareQuality({...d,pairs:d.pairs.filter(p=>p.versions.length && selectedRows(p.versions).length===p.versions.length)});
+          compareQuality({...d,pairs:d.pairs.filter(p=>p.versions.length && selectedRows(p.versions).length===p.versions.length)},local);
         } else if (op==='shows') {
           const select=el('Show');
           select.replaceChildren();
@@ -1211,6 +1404,12 @@
           scope=op==='episodes' ? ids[0] : 'none';
           el('Mode').value=op==='episodes'?'shows':op;
           plan = selectedRows(d.rows);
+          shownPlan=op;
+          shownLibrary=library.value;
+          lastPlan={library:library.value,op,ids};
+          const draft=drafts.get(draftKey(shownLibrary,op));
+          selected.clear();
+          if(draft && (op!=='episodes'||draft.scope===scope)) for(const id of draft.ids) selected.add(id);
           max = d.limit;
           const eligible = new Set(plan.filter(r=>!r.reason).map(r=>r.id));
           for (const id of selected) if (!eligible.has(id)) selected.delete(id);
@@ -1224,10 +1423,11 @@
             episodes:'Les épisodes déjà rangés sont exclus. Incluez les exclusions pour les voir.'};
           msg((note[op] || 'Jellyfin peut changer les identifiants après déplacement.')+' Lots de '+max+' '+unit()+' maximum. Le filtre conserve les titres cochés.');
           el('FilterBar').hidden = el('Controls').hidden = false;
-          el('Filter').value = '';
-          el('Blocked').checked = !n || ['advanced','versions','anime'].includes(op);
+          el('Filter').value = draft?.filter||'';
+          el('Blocked').checked = draft?.excluded ?? (!n || ['advanced','versions','anime'].includes(op));
           draw();
-          availability(d.blockers);
+          list.scrollTop=draft?.top||0;
+          availability(hit && deskData?deskData.blockers:d.blockers);
         } else if (['history','verifyAll','autoArm','autoCancel'].includes(op)) {
           msg(d.pending ? 'Suivi de l’indexation et vérification des lots' : d.jobs.length ? 'Aucun lot en attente de vérification.' : 'Aucun lot enregistré.');
           journal(d.jobs,d);
@@ -1235,13 +1435,21 @@
           drawCopies(d);
         } else {
           success = true;
-          if (op==='apply' || op==='migrate') ids.forEach(id=>selected.delete(id));
-          msg(d.message + (op==='migrate'?' Ouvrez le journal pour vérifier et restaurer les données.':'') + (['apply','migrate'].includes(op) && selected.size ? ' Après vérification, préparez à nouveau le rangement pour retrouver la suite de la sélection.' : ''));
+          if (op==='apply' || op==='migrate') {
+            ids.forEach(id=>selected.delete(id));
+            const draft=drafts.get(draftKey(library.value,mode));
+            if(draft) draft.ids=[...selected];
+          }
+          if(stay && op==='boxMerge') action(list,'Revoir les collections',()=>operate('boxAudit'));
+          if(stay && op==='copyIsolate') action(list,'Revoir les copies de cette médiathèque',()=>operate('localCopies'));
+          if(stay && lastPlan && lastPlan.library===library.value)
+            action(list,'Reprendre ma sélection',()=>operate(lastPlan.op,lastPlan.ids));
+          msg(d.message + (op==='migrate'?' Vérifiez les lots dans le panneau d’activité après l’indexation.':'') + (['apply','migrate'].includes(op) && selected.size ? ' Après vérification, préparez à nouveau le rangement pour retrouver la suite de la sélection.' : ''));
           action(list,'Consulter le journal',()=>operate('history'));
           if(['boxMerge','boxRestore','copyIsolate','inspectMedia','prefer'].includes(op))
             action(list,'Retour aux doublons',()=>operate(op.startsWith('box')?'copyBoxes':op==='prefer'?'copyVersions':'copies'));
           if (['fixNumbers','residualMove','residualRestore'].includes(op)) action(list,'Actualiser les séries',()=>operate('treePreview'));
-          if (op==='prefer') action(list,'Comparer les autres films',()=>operate('quality'));
+          if (op==='prefer') action(list,'Comparer les autres films',()=>operate(stay?'localQuality':'quality'));
         }
       } catch {
         msg('Réponse indisponible. Consultez le journal avant de recommencer.');
@@ -1250,17 +1458,16 @@
         if (tracked && success) {
           const label = {inspectMedia:'Analyse terminée',treeRun:'Renommages terminés',apply:'Déplacements terminés',migrate:'Déplacements terminés',undo:'Chemins restaurés',verify:'Lot vérifié'}[op];
           showProgress({phase:label,done:1,total:1});
-          el('Detail').textContent = op==='apply' ? ids.length+' film(s) rangé(s) · Réindexation à vérifier dans le journal' : '';
+          el('Detail').textContent = op==='apply' ? ids.length+' film(s) rangé(s) · Vérification disponible dans le panneau d’activité' : '';
         } else el('Progress').hidden = true;
         busy = false;
         library.disabled=!choices.size;
         el('Mode').disabled=!choices.get(library.value);
         el('Show').disabled=false;
+        for(const btn of el('Quick').children) btn.disabled=false;
         el('Actions').querySelectorAll('button').forEach(b=>b.disabled=false);
-        if (active && el('Tracking').hidden && !['history','verifyAll','autoArm','autoCancel'].includes(op) && !(op==='verify' && success)) {
-          const token=watch;
-          timer=setTimeout(()=>indexing(token),500);
-        }
+        syncDeskButtons();
+        if(active && sectionKey==='Plan') refreshDesk();
       }
     }
     el('Filter').oninput = el('Blocked').onchange = draw;
@@ -1291,15 +1498,23 @@
         ['seriesStatus','Dernier bilan']
       ]]
     ]);
+    libraryActions.set('*',movieActions);
     const library = el('Library');
     const choices = new Map();
     let libraryRequest = 0;
+    function inScope(name,root) {
+      if(!library.value) return true;
+      return root==='*' ? ['Films','Dessin Animé','Animé'].includes(name) && [...choices.values()].includes(name) : name===root;
+    }
     function selectedRows(items) {
       const root=choices.get(library.value);
-      return items.filter(row=>row.library===root);
+      return items.filter(row=>inScope(row.library,root));
     }
     function selectLibrary() {
+      const previous=shownPlan;
+      rememberPlan();
       chooseMode();
+      syncDeskButtons();
       const menu=el('Mode');
       menu.replaceChildren();
       const actions=libraryActions.get(choices.get(library.value)) || [];
@@ -1307,6 +1522,37 @@
       add(menu,'option',actions.length?'Choisir un traitement…':library.value?'Aucun traitement compatible':'Choisir une médiathèque d’abord').value='';
       for(const [key,title] of actions) add(menu,'option',title).value=key;
       menu.value='';
+      const root=choices.get(library.value);
+      const quick=el('Quick');
+      quick.replaceChildren();
+      if(!library.value) {
+        for(const [op,title] of [['localCopies','Copies identiques'],['localQuality','Versions HD / 4K'],['boxAudit','Collections'],['localFolders','Dossiers de séries']]) {
+          const btn=action(quick,title,()=>operate(op));
+          btn.orgOp=op;
+        }
+      } else if(root) {
+        const tools=root==='Serie'?[['treePreview','Renommage'],['shows','Par saison'],['localFolders','Dossiers en double']]:
+          [['plan','Ranger'],['advanced','Identifier'],['localQuality','Qualité HD / 4K']];
+        tools.push(['localCopies','Copies identiques']);
+        if(root==='Films'||root==='*') tools.push(['boxAudit','Collections du serveur']);
+        if(lastPlan?.library===library.value && lastPlan.op==='episodes')
+          tools.push(['resumeEpisodes','Reprendre les épisodes']);
+        for(const [op,title] of tools) {
+          const btn=action(quick,title,()=>{
+            if(busy || deskAction) return;
+            if(op==='resumeEpisodes') return operate('episodes',lastPlan.ids);
+            menu.value=actions.some(([id])=>id===op)?op:'';
+            return operate(op,[],'',true);
+          });
+          btn.orgOp=op;
+        }
+      }
+      if(!deskData && root) refreshDesk();
+      if(root && sharedPlans.includes(previous) && actions.some(([op])=>op===previous) && plans.has(previous)) {
+        menu.value=previous;
+        return operate(previous,[],'',true);
+      }
+      if(!library.value) msg('Utilisez les outils communs ou choisissez une médiathèque pour afficher ses traitements.');
       if(library.value) msg(actions.length?'Choisissez un traitement pour afficher les médias.':'Aucun traitement disponible pour ce type de média ou ce chemin.');
     }
     async function libraries() {
@@ -1325,15 +1571,25 @@
             !['boxsets','collections'].includes((f.CollectionType||'').toLowerCase()) &&
             !/^collections?$/i.test(f.Name.trim())).sort((a,b)=>a.Name.localeCompare(b.Name,'fr'))) {
           const paths=(folder.Locations||[]).map(p=>p.replace(/\/+$/,''));
-          const root=paths.length===1 && [...libraryActions.keys()].find(k=>paths[0]==='/mnt/media/'+k);
+          const root=paths.length===1 && [...libraryActions.keys()].find(k=>k!=='*' && paths[0]==='/mnt/media/'+k);
           const type=(folder.CollectionType||'').toLowerCase();
           const supported=root && (!type || type===(root==='Serie'?'tvshows':'movies'));
           const key=String(folder.ItemId||folder.Name);
           choices.set(key,supported?root:null);
           add(library,'option',folder.Name).value=key;
         }
-        placeholder.textContent=choices.size?'Choisir une médiathèque…':'Aucune médiathèque active';
+        const compatible=new Set([...choices.values()].filter(x=>['Films','Dessin Animé','Animé'].includes(x)));
+        if(compatible.size>1) {
+          choices.set('movies:*','*');
+          add(library,'option','Films et animations · '+compatible.size+' médiathèques').value='movies:*';
+        }
+        placeholder.textContent=choices.size?'Toutes les médiathèques':'Aucune médiathèque active';
         library.disabled=!choices.size || busy;
+        if(sectionKey==='Plan') {
+          syncDeskButtons();
+          refreshDesk();
+          if(choices.size) msg('Utilisez les outils communs ou choisissez une médiathèque pour afficher ses traitements.');
+        }
         if(!choices.size) msg('Aucune médiathèque active hors collections.');
       } catch {
         if(id===libraryRequest && active) {
@@ -1354,21 +1610,32 @@
       msg('Choisissez une bibliothèque et un traitement pour afficher les médias.');
     }
     function reload() { return mode ? operate(mode,mode==='episodes'?[scope]:[]) : chooseMode(); }
-    el('Plan').onclick = ()=>{if (!busy) return libraries();};
+    el('Plan').onclick = async()=>{
+      if(busy || deskAction) return;
+      rememberPlan();
+      const resume=lastPlan;
+      await libraries();
+      if(resume && choices.get(resume.library)) {
+        library.value=resume.library;
+        selectLibrary();
+        return operate(resume.op,resume.ids,'',true);
+      }
+    };
     el('Replan').onclick = reload;
     el('Mode').onchange=()=>{
       const op=el('Mode').value;
+      rememberPlan();
       selected.clear();
       if(!libraryActions.get(choices.get(library.value))?.some(([key])=>key===op)) return selectLibrary();
       return operate(op);
     };
-    el('Show').onchange=()=>{selected.clear(); return el('Show').value ? operate('episodes',[el('Show').value]) : operate('shows');};
+    el('Show').onchange=()=>{rememberPlan();selected.clear(); return el('Show').value ? operate('episodes',[el('Show').value]) : operate('shows');};
     el('ShowReports').onclick = () => { if (!busy) { section('ShowReports'); maintenanceMsg(''); load(true); reversalList(); } };
     el('Jobs').onclick = () => operate('history');
     el('Copies').onclick = () => operate('copies');
     el('Apply').onclick = () => {
       if (blocked) return;
-      const choices = plan.filter(r=>selected.has(r.id) && !r.reason).slice(0,max);
+      const choices = selectedRows(plan).filter(r=>selected.has(r.id) && !r.reason).slice(0,max);
       const extra=mode!=='plan';
       if (choices.length) return operate(extra?'migrate':'apply',[...(extra?[mode,scope]:[]),...choices.map(r=>r.id)],
         (extra?'Sauvegarder les fiches, historiques et coffrets, puis ranger ':'Sauvegarder les fiches et ranger ')+choices.length+' '+unit()+' sur '+selected.size+' et réindexer ? Les annexes suivent le nouveau nom.\n'+choices.map(r=>r.source.split('/').pop()+' → '+r.target+(r.filename?'/'+r.filename:'')).join('\n'));
@@ -1812,7 +2079,7 @@
       stopWatch();
       poll(watch,!busy);
     });
-    page.addEventListener('pagehide',() => { active=false; leaveJournal(); leaveTracking(); stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
+    page.addEventListener('pagehide',() => { active=false; stopDesk(); leaveJournal(); leaveTracking(); stopWatch(); ++seq; ++searchSeq; if(el('Finder').open) el('Finder').close(); report = null; rows = []; });
   })();
   </script>
 </div>

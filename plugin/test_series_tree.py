@@ -221,6 +221,28 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(result["verification"]["issues"][0]["label"],"2")
         self.assertEqual(b.pending_jobs(jobs),[jobs[1]])
 
+    def test_workspace_reuses_only_unchanged_summaries(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        api={"/ScheduledTasks":[dict(Key="RefreshLibrary",State="Idle")],
+             "/Sessions":[],"/Library/VirtualFolders":[]}
+        with patch.object(b,"api",side_effect=api.__getitem__):
+            d=b.workspace()
+            self.assertEqual(d["token"],b.pending_token([job]))
+            self.assertEqual((d["pending"],d["total"]),(1,1))
+            self.assertNotIn("rows",d["lots"][0])
+            self.assertNotIn("snapshots",d["lots"][0])
+            original=Path.read_text
+            def check(p):
+                self.assertFalse(p.name.startswith("lot-"))
+                return original(p)
+            with patch.object(Path,"read_text",check):
+                self.assertEqual(b.workspace()["token"],d["token"])
+            job["state"]="verified"
+            b.save(job)
+            self.assertEqual(b.workspace()["pending"],0)
+            (b.STATE/("lot-"+job["id"]+".json")).unlink()
+            self.assertEqual(b.compact_jobs(),[])
+
     def test_journal_auto_once(self):
         job=tree.apply(tree.plan(self.show,[self.ep]))
         token=b.pending_token([job])

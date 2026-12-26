@@ -183,11 +183,11 @@ def build(index):
     return rows
 
 
-def blockers():
+def blockers(tasks=None):
     messages = []
     if any(s.get("NowPlayingItem") or s.get("TranscodingInfo") for s in api("/Sessions")):
         messages.append("Lecture ou transcodage en cours")
-    for task in api("/ScheduledTasks"):
+    for task in (api("/ScheduledTasks") if tasks is None else tasks):
         if task["State"] == "Idle":
             continue
         name = task.get("Name") or "Tâche Jellyfin"
@@ -810,8 +810,8 @@ def verify_pending(jobs, ids):
     return history(jobs)
 
 
-def journal_scan():
-    task = next((t for t in api("/ScheduledTasks") if t.get("Key")=="RefreshLibrary"),None)
+def journal_scan(tasks=None):
+    task = next((t for t in (api("/ScheduledTasks") if tasks is None else tasks) if t.get("Key")=="RefreshLibrary"),None)
     require(task,"Tâche d’indexation indisponible")
     last = task.get("LastExecutionResult") or {}
     if task["State"]=="Idle":
@@ -824,10 +824,10 @@ def journal_scan():
                 end=last.get("EndTimeUtc"), status=last.get("Status"))
 
 
-def journal_status():
+def journal_status(tasks=None):
     path=STATE/"journal-auto.json"
     result=STATE/"journal-auto-result.json"
-    info=journal_scan()
+    info=journal_scan(tasks) if tasks is not None else journal_scan()
     if path.exists():
         info["queued"]=json.loads(path.read_text())["token"]
     if result.exists():
@@ -889,7 +889,51 @@ def auto_verify(action, ids, jobs):
     return finish(f"Vérification automatique · {report['validated']} / {report['total']} lots validés.")
 
 
+def compact_jobs():
+    # The cache is for display only. All writes reload and validate the original journals.
+    import workflows as w
+    path=STATE/"workspace-index.json"
+    try:
+        cached=json.loads(path.read_text())
+    except (OSError,ValueError):
+        cached={}
+    fresh={}
+    for file in STATE.glob("lot-*.json"):
+        st=file.stat()
+        stamp=[st.st_ino,st.st_size,st.st_mtime_ns]
+        entry=cached.get(file.name,{})
+        if entry.get("stamp")!=stamp:
+            j=json.loads(file.read_text())
+            entry=dict(stamp=stamp,id=j["id"],state=j["state"],date=j["date"],kind=j.get("kind"),
+                       count=len(j["rows"]),libraries=sorted({r["library"] for r in j["rows"] if r.get("library")}),
+                       label=(j.get("series") or {}).get("name") or (j["rows"][0].get("label") if j["rows"] else None))
+        fresh[file.name]=entry
+    if fresh!=cached:
+        with (STATE/"workspace.lock").open("a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            w.private_write(path,fresh)
+    return sorted(fresh.values(),key=lambda x:-x["date"])
+
+
+def workspace():
+    tasks=api("/ScheduledTasks")
+    data=journal_status(tasks)
+    data["blockers"]=blockers(tasks)
+    jobs=pending_jobs(compact_jobs())
+    data.update(lots=jobs,pending=len(jobs),total=sum(j["count"] for j in jobs))
+    if jobs:
+        data["token"]=identity(sorted((j["id"],j["state"],j["date"],j["count"]) for j in jobs))
+    report=STATE/"journal-verification.json"
+    if report.exists():
+        r=json.loads(report.read_text())
+        data["last"]=dict(validated=r["validated"],total=r["total"],items=r["items"],ended=r.get("ended"),
+                          issues=[x for x in r["issues"] if any(j["id"]==x["id"] for j in jobs)])
+    return data
+
+
 def handle(action, ids):
+    if action=="workspace":
+        return workspace()
     if action=="journalStatus":
         return journal_status()
     if action=="tracking":
@@ -906,7 +950,18 @@ def handle(action, ids):
     import maintenance
     if action in maintenance.ACTIONS:
         return maintenance.handle(action, ids)
-    jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
+    if action in ("copies","copyCompare","copyChoice"):
+        import duplicate_hub
+        return duplicate_hub.handle(action,ids,[])
+    if action=="boxAudit":
+        import diagnostics
+        return diagnostics.box_audit()
+    if action in ("plan","advanced","versions","shows","episodes","anime","lookup"):
+        jobs=[]
+    elif action in ("quality","treePreview"):
+        jobs=compact_jobs()
+    else:
+        jobs = sorted([json.loads(f.read_text()) for f in STATE.glob("lot-*.json")],
                   key=lambda j: -j["date"])
     if action in ("autoArm","autoCancel","autoTick"):
         with (STATE/"journal-auto.lock").open("a") as guard:
@@ -915,7 +970,7 @@ def handle(action, ids):
             except BlockingIOError:
                 raise RuntimeError("Vérification en cours. Actualisez le Journal.")
             return auto_verify(action,ids,jobs)
-    if action in ("boxAudit","residualMove","residualRestore","fixNumbers"):
+    if action in ("residualMove","residualRestore","fixNumbers"):
         import diagnostics
         return diagnostics.handle(action, ids, jobs)
     if action in ("treePreview","treeRun"):
@@ -961,7 +1016,7 @@ def handle(action, ids):
                 "pending":any(j["state"] in ("pending","moving","restoring","returning","isolating") for j in jobs)}
     if action in ("reviewVersion","discardVersion"):
         return discard_version(action,ids,jobs)
-    if action in ("copies","copyCompare","copyChoice","copyIsolate","boxMerge","boxRestore"):
+    if action in ("copyIsolate","boxMerge","boxRestore"):
         import duplicate_hub
         return duplicate_hub.handle(action, ids, jobs)
     if action in ("isolate", "restore", "purge", "prefer"):
@@ -1010,7 +1065,7 @@ if __name__ == "__main__":
     try:
         require(ROOT.is_mount(), "Montage NAS absent")
         with (STATE/"operation.lock").open("a") as lock:
-            if sys.argv[1] not in ("autoArm","autoCancel","journalStatus","history","tracking", "indexing", "treePreview", "filmsPreview", "filmsStatus"):
+            if sys.argv[1] not in ("workspace","autoArm","autoCancel","journalStatus","history","tracking", "indexing", "treePreview", "filmsPreview", "filmsStatus"):
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
