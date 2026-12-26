@@ -390,6 +390,27 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
       await nodes['#orgFastStart'].onclick();
       assert.deepEqual(JSON.parse(ops.at(-1).data),[fast.scope]);
     }
+    {
+      const token='3'.repeat(64);
+      const pending={id:'j',titles:['Episode'],state:'pending',migration:true,date:1};
+      const requests=[];
+      context.ApiClient.ajax=async opts=>{
+        requests.push(opts);
+        if(opts.url.endsWith('/history')) return {jobs:[pending],pending:1,total:1,token};
+        return {jobs:[{...pending,state:'verified'}],verification:{validated:1,total:1,items:1,ended:1,issues:[]}};
+      };
+      await nodes['#orgJobs'].onclick();
+      const button=nodes['#orgList'].children[0].children.at(-1);
+      assert.equal(button.textContent,'Vérifier tous les lots en attente');
+      context.window.confirm=()=>false;
+      await button.onclick();
+      assert.equal(requests.length,1);
+      context.window.confirm=()=>true;
+      await button.onclick();
+      assert(requests.at(-1).url.endsWith('/verifyAll'));
+      assert.deepEqual(JSON.parse(requests.at(-1).data),[token]);
+      assert.match(nodes['#orgList'].children[0].children[0].textContent,/1 . 1 lots validés/);
+    }
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();

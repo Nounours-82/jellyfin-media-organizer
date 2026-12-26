@@ -1,5 +1,3 @@
-## Jellyfin Organizer 2.14.0
+## Jellyfin Organizer 2.15.0
 
-Dans Suivi, lancez une indexation rapide sur une bibliothèque vidéo active ou sur toute la médiathèque. Le pourcentage et la durée restante estimée se mettent à jour pendant l’analyse.
-
-Organizer reporte l’extraction des aperçus et des images de chapitres aux tâches planifiées Jellyfin et rétablit les réglages après l’analyse, y compris en cas d’annulation. Une reprise de la restauration est prévue au démarrage du serveur.
+Dans Journal, vérifiez tous les lots en attente en une seule opération après réindexation. La progression et le bilan distinguent les fiches traitées, les lots validés et les conflits. Chaque validation est enregistrée immédiatement. Les historiques divergents sont protégés. Les listes de titres longues sont repliables.

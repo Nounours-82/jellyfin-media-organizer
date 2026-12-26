@@ -440,11 +440,12 @@ def refresh(job):
         return "Lancez l’analyse des bibliothèques Jellyfin, puis vérifiez le lot."
 
 
-def verify(job, index):
+def verify(job, index, on_check=None):
     total = sum(len(row["files"]) for row in job["rows"])
     for n, (a, b, expected) in enumerate(steps(job), 1):
         require(stamp(b) == expected and not os.path.lexists(a), b)
-        progress("check", n, total, b.parent.name)
+        if not on_check:
+            progress("check", n, total, b.parent.name)
     waiting, conflicts = [], []
     for n, row in enumerate(job["rows"], 1):
         name = str(destination(row))
@@ -458,7 +459,10 @@ def verify(job, index):
             conflicts.append(title+" — "+", ".join(different))
         elif row["source"] in index or not item or not expected or any(not actual.get(k) for k in expected):
             waiting.append(title)
-        progress("metadata", n, len(job["rows"]), title)
+        if on_check:
+            on_check(n)
+        else:
+            progress("metadata", n, len(job["rows"]), title)
     if waiting or conflicts:
         count = len(job["rows"])
         message = [f"{total} éléments contrôlés sur le NAS. {count-len(waiting)-len(conflicts)}/{count} fiches confirmées."]
@@ -660,6 +664,82 @@ def quarantine(action, ids, jobs, *, prepared=None):
     return {"message": "Copie isolée ou restaurée. "+refresh({"rows":[{"library":src.relative_to(ROOT).parts[0]}]})}
 
 
+def pending_jobs(jobs):
+    return [j for j in jobs if not j.get("kind") and j["state"] in ("pending","returning")]
+
+
+def pending_token(pending):
+    return identity(sorted((j["id"],j["state"],j["date"],len(j["rows"])) for j in pending))
+
+
+def history(jobs):
+    pending = pending_jobs(jobs)
+    result = dict(jobs=[dict(id=j["id"], date=j["date"], state=j["state"],
+                              migration="snapshots" in j,kind=j.get("kind"),
+                              series=(j.get("series") or {}).get("name"),
+                              titles=[r.get("label") or Path(r.get("target", r["source"])).name for r in j["rows"]])
+                        for j in jobs])
+    if pending:
+        result.update(token=pending_token(pending), pending=len(pending),
+                      total=sum(len(j["rows"]) for j in pending))
+    path = STATE/"journal-verification.json"
+    if path.exists():
+        result["verification"] = json.loads(path.read_text())
+    return result
+
+
+def verify_pending(jobs, ids):
+    import workflows as w
+    pending = pending_jobs(jobs)
+    require(pending and ids==[pending_token(pending)], "Journal modifié · actualisez avant de confirmer")
+    require(not any(j["state"] in ("moving","restoring","isolating","purging") for j in jobs),
+            "Terminez l’opération interrompue avant de vérifier les lots.")
+    idle()
+    report = dict(total=len(pending),checked=0,validated=0,items=0,issues=[],started=time.time())
+    path = STATE/"journal-verification.json"
+    total = sum(len(j["rows"]) for j in pending)
+    done = 0
+    episodes = parents = None
+    def emit(n=0):
+        progress("verifyAll",done+n,total,label,report["checked"],len(pending))
+    for job in pending:
+        label = (job.get("series") or {}).get("name") or job["rows"][0].get("label") or job["id"]
+        emit()
+        try:
+            idle()
+            if "snapshots" in job:
+                require(len(job["snapshots"])==len(job["rows"]), "Sauvegarde des historiques incomplète")
+                if job.get("tree"):
+                    if episodes is None:
+                        episodes = w.lookup_index(job)
+                    if parents is None:
+                        parents = w.shows()
+                    w.finish(job,"verify",index=episodes,parents=parents,on_sync=emit)
+                else:
+                    w.finish(job,"verify",on_sync=emit)
+            else:
+                require(job["state"]=="pending","Retour sans sauvegarde · contrôle individuel requis")
+                if job.get("metadata"):
+                    for a,z,s in steps(job):
+                        require(stamp(z)==s and not os.path.lexists(a),"Chemin en conflit : "+str(z))
+                    w.recover_missing(job)
+                verify(job,catalog(),on_check=emit)
+            report["validated"] += 1
+            report["items"] += len(job["rows"])
+        except BusyError as exc:
+            report["paused"] = str(exc)
+            break
+        except (RuntimeError,OSError,ValueError,KeyError) as exc:
+            report["issues"].append(dict(id=job["id"],label=label,reason=str(exc)[:240]))
+        done += len(job["rows"])
+        report["checked"] += 1
+        w.private_write(path,report)
+        emit()
+    report["ended"] = time.time()
+    w.private_write(path,report)
+    return history(jobs)
+
+
 def handle(action, ids):
     if action=="tracking":
         import tracking, fast_scan
@@ -707,9 +787,9 @@ def handle(action, ids):
         return dict(total=total, done=total-len(waiting)-len(conflicts),
                     issue=(conflicts or waiting or [""])[0], conflicts=len(conflicts))
     if action == "history":
-        return {"jobs": [dict(id=j["id"], date=j["date"], state=j["state"],
-                              migration="snapshots" in j,kind=j.get("kind"),
-                              titles=[r.get("label") or Path(r.get("target", r["source"])).name for r in j["rows"]]) for j in jobs]}
+        return history(jobs)
+    if action == "verifyAll":
+        return verify_pending(jobs,ids)
     if action in ("advanced", "shows", "episodes", "anime", "lookup", "assign", "migrate",
                   "versions"):
         import workflows

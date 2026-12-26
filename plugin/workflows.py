@@ -696,7 +696,7 @@ def recover_missing(job):
         b.progress("metadata",n,len(todo),m["Name"])
 
 
-def finish(job, action, index=None):
+def finish(job, action, index=None, parents=None, on_sync=None):
     reverse = job["state"]=="returning"
     require(job["state"] in ("pending","verified","returning","moving","restoring"),"Lot fermé")
     if action=="undo" and job["state"] in ("moving","restoring"):
@@ -722,7 +722,7 @@ def finish(job, action, index=None):
         resolve(job,reverse,index)
     if job.get("tree"):
         import series_tree
-        parent = series_tree.parent_id(job,reverse)
+        parent = series_tree.parent_id(job,reverse) if parents is None else series_tree.parent_id(job,reverse,parents)
         parents = index if index is not None else lookup_index(job,reverse)
         for row in job["rows"]:
             path = row["source"] if reverse else str(b.destination(row))
@@ -759,7 +759,10 @@ def finish(job, action, index=None):
         for uid,data in snap["users"].items():
             restore_user(r["current"],uid,data)
         restore_groups(r["current"],snap["groups"],users[0])
-        b.progress("sync",n,len(job["rows"]),r["label"])
+        if on_sync:
+            on_sync(n)
+        else:
+            b.progress("sync",n,len(job["rows"]),r["label"])
     if job.get("tree"):
         saved = job["seriesSnapshot"]
         require(set(users)==set(saved["users"]),"Comptes modifiés")

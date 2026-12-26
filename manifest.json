@@ -6,8 +6,16 @@
     "overview": "Classez vos films et séries, comparez les versions et conservez la meilleure résolution après confirmation.",
     "category": "General",
     "owner": "Nounours-82",
-    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.14.0.0/plugin/logo.png",
+    "imageUrl": "https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/v2.15.0.0/plugin/logo.png",
     "versions": [
+      {
+        "version": "2.15.0.0",
+        "changelog": "## Jellyfin Organizer 2.15.0\n\nDans Journal, vérifiez tous les lots en attente en une seule opération après réindexation. La progression et le bilan distinguent les fiches traitées, les lots validés et les conflits. Chaque validation est enregistrée immédiatement. Les historiques divergents sont protégés. Les listes de titres longues sont repliables.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Nounours-82/jellyfin-media-organizer/releases/download/v2.15.0.0/Jellyfin.Plugin.Organizer_2.15.0.0.zip",
+        "checksum": "f6df686b373a9d1521527117433a7983",
+        "timestamp": "2026-12-26T16:53:59Z"
+      },
       {
         "version": "2.14.0.0",
         "changelog": "## Jellyfin Organizer 2.14.0\n\nDans Suivi, lancez une indexation rapide sur une bibliothèque vidéo active ou sur toute la médiathèque. Le pourcentage et la durée restante estimée se mettent à jour pendant l’analyse.\n\nOrganizer reporte l’extraction des aperçus et des images de chapitres aux tâches planifiées Jellyfin et rétablit les réglages après l’analyse, y compris en cas d’annulation. Une reprise de la restauration est prévue au démarrage du serveur.",

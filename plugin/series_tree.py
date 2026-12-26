@@ -163,10 +163,11 @@ def apply(group):
     return job
 
 
-def parent_id(job,reverse):
+def parent_id(job,reverse,parents=None):
     folder = job["source" if reverse else "target"]
     ref = job["series"]["providers"]["Tmdb"]
-    matches = [s for s in w.shows() if s["path"]==folder and s["providers"].get("Tmdb")==ref]
+    matches = [s for s in (w.shows() if parents is None else parents)
+               if s["path"]==folder and s["providers"].get("Tmdb")==ref]
     require(len(matches)==1, "Identité de la série à vérifier")
     return matches[0]["id"]
 

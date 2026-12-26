@@ -70,3 +70,42 @@ class TreeTests(unittest.TestCase):
     def test_previous_pending_blocks(self):
         with self.assertRaises(RuntimeError):
             tree.handle("treeRun",["a"*64],[dict(state="pending")])
+
+    def test_verify_every_pending_tree(self):
+        from collections import defaultdict
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        index=defaultdict(list,{str(b.destination(job["rows"][0])):[dict(self.ep,Id="new",SeriesId="newshow")]})
+        before=b.handle("history",[])
+        self.assertEqual(before["pending"],1)
+        with self.assertRaises(RuntimeError):
+            b.handle("verifyAll",["bad"])
+        with patch.object(w,"shows",return_value=[dict(self.show,id="newshow",path=str(self.new))]),patch.object(w,"lookup_index",return_value=index):
+            result=b.handle("verifyAll",[before["token"]])
+        self.assertEqual(result["verification"]["validated"],1)
+        self.assertEqual(result["verification"]["items"],1)
+        self.assertNotIn("token",result)
+        self.assertEqual(b.handle("history",[])["jobs"][0]["state"],"verified")
+        self.assertFalse(self.src.exists())
+
+    def test_bulk_conflict_and_resume(self):
+        def job(i):
+            return dict(id=str(i)*32,date=i,state="pending",tree=True,snapshots=[{}],rows=[dict(source=str(i),label=str(i))])
+        jobs=[job(1),job(2),job(3)]
+        def finish(j,action,**kw):
+            if j["date"]==2:
+                raise RuntimeError("Historique plus récent")
+            j["state"]="verified"
+        with patch.object(w,"lookup_index",return_value={}) as fetch, patch.object(w,"shows",return_value=[]),patch.object(w,"finish",side_effect=finish):
+            result=b.verify_pending(jobs,[b.pending_token(jobs)])
+            fetch.assert_called_once()
+        self.assertEqual(result["pending"],1)
+        self.assertEqual(result["verification"]["validated"],2)
+        self.assertEqual(result["verification"]["issues"][0]["label"],"2")
+        self.assertEqual(b.pending_jobs(jobs),[jobs[1]])
+
+    def test_bulk_pause_on_playback(self):
+        job=tree.apply(tree.plan(self.show,[self.ep]))
+        with patch.object(b,"idle",side_effect=[None,b.BusyError(["Lecture"])]):
+            result=b.verify_pending([job],[b.pending_token([job])])
+        self.assertIn("Lecture",result["verification"]["paused"])
+        self.assertEqual(result["pending"],1)

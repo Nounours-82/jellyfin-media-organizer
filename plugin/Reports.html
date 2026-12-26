@@ -276,7 +276,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {verifyAll:'Vérification des lots en attente',treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -294,7 +294,7 @@
         bar.max = p.total;
         bar.value = p.done;
         el('Percent').textContent = Math.floor(100*p.done/p.total)+' %';
-        if (p.count) details.push(p.films+' / '+p.count+' '+unit());
+        if (p.count) details.push(p.films+' / '+p.count+' '+(p.phase==='verifyAll'?'lots contrôlés':unit()));
         details.push(p.done+' / '+p.total+(['metadata','snapshot','sync'].includes(p.phase) ? ' fiches' : ' éléments'));
       } else {
         bar.removeAttribute('value');
@@ -525,7 +525,24 @@
       const review=add(row,'div','');
       review.setAttribute('role','status');
     }
-    function journal(jobs) {
+    function journal(jobs,data) {
+      if(data.pending && data.token) {
+        const panel=add(list,'div','','org-row');
+        add(panel,'b',data.pending+' lots en attente · '+data.total+' fiches');
+        action(panel,'Vérifier tous les lots en attente',()=>operate('verifyAll',[data.token],
+          'Vérifier '+data.pending+' lots ('+data.total+' fiches) et restaurer les historiques et coffrets manquants si nécessaire ? Les conflits restent à vérifier. Aucun fichier ne sera déplacé.'));
+      }
+      const result=data.verification;
+      if(result) {
+        const panel=add(list,'div','','org-row');
+        add(panel,'b','Dernière vérification groupée · '+result.validated+' / '+result.total+' lots validés · '+result.items+' fiches');
+        if(result.paused) add(panel,'p',result.paused,'org-warn');
+        if(!result.ended) add(panel,'p','Vérification incomplète. Les lots déjà validés sont enregistrés.');
+        for(const issue of result.issues) {
+          if(jobs.some(j=>j.id===issue.id && ['pending','returning'].includes(j.state)))
+            add(panel,'p',issue.label+' · '+issue.reason,'org-warn');
+        }
+      }
       const states = {moving:'Interrompu ou en cours',pending:'À vérifier',verified:'Vérifié',returning:'Retour à vérifier',
         restoring:'Restauration à terminer',restored:'Restauré',isolated:'En quarantaine',
         isolating:'Isolement à vérifier',purged:'Supprimé'};
@@ -533,7 +550,11 @@
         const row = add(list,'div','','org-row');
         add(row,'span',states[j.state]||j.state,'org-state '+j.state);
         add(row,'span',new Date(j.date*1000).toLocaleString('fr-FR'),'org-sub');
-        add(row,'p',j.titles.join(' · '));
+        if(j.titles.length>4) {
+          const details=add(row,'details','');
+          add(details,'summary',(j.series||j.titles[0])+' · '+j.titles.length+' fiches');
+          add(details,'p',j.titles.join(' · '));
+        } else add(row,'p',j.titles.join(' · '));
         if (['pending','verified','returning'].includes(j.state)) {
           const sync = j.migration && j.state!=='verified';
           action(row,sync?'Vérifier et restaurer les données':'Vérifier',()=>operate('verify',[j.id],
@@ -770,7 +791,7 @@
       stopWatch();
       el('Availability').hidden=true;
       blocked=false;
-      const tracked = ['treePreview','treeRun','filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
+      const tracked = ['verifyAll','treePreview','treeRun','filmsPreview','filmsRun','seriesPreview','seriesRun','apply','migrate','undo','verify'].includes(op);
       showProgress({phase:op});
       if (tracked) {
         el('Progress').scrollIntoView?.({block:'center'});
@@ -800,6 +821,7 @@
             availability(d.blockers);
             msg('Le lot n’a pas démarré. Votre sélection est conservée.');
           } else msg(d.error || d.Error);
+          if(op==='verifyAll') action(list,'Actualiser le journal',()=>operate('history'));
           return;
         }
         if (op==='treePreview') {
@@ -914,9 +936,9 @@
           el('Blocked').checked = !n || ['advanced','versions','anime'].includes(op);
           draw();
           availability(d.blockers);
-        } else if (op==='history') {
-          msg(d.jobs.some(j=>j.state==='pending') ? 'Après réindexation, vérifiez le dernier lot avant de continuer.' : d.jobs.length ? 'Historique des opérations et restaurations' : 'Aucun lot enregistré.');
-          journal(d.jobs);
+        } else if (op==='history' || op==='verifyAll') {
+          msg(d.pending ? 'Vérifiez les lots après la fin de la réindexation Jellyfin.' : d.jobs.length ? 'Aucun lot en attente de vérification.' : 'Aucun lot enregistré.');
+          journal(d.jobs,d);
         } else if (op==='copies') {
           msg('Dernier nettoyage · '+d.copies.length+' copies examinées. Choisissez uniquement la copie à isoler. Purge manuelle après 30 jours.');
           for (const r of d.copies) {
@@ -948,7 +970,7 @@
         el('Mode').disabled=!choices.get(library.value);
         el('Show').disabled=false;
         el('Actions').querySelectorAll('button').forEach(b=>b.disabled=false);
-        if (active && el('Tracking').hidden && !(op==='verify' && success)) {
+        if (active && el('Tracking').hidden && !['history','verifyAll'].includes(op) && !(op==='verify' && success)) {
           const token=watch;
           timer=setTimeout(()=>indexing(token),500);
         }

@@ -297,6 +297,16 @@ Le test ne démarre aucun serveur et ne modifie aucune médiathèque. Avant une
 migration vers Jellyfin 13, validez encore l'installation, les appels HTTP,
 les droits et un cycle de rangement sur un serveur de test avec des copies.
 
+### Vérification groupée du Journal
+
+Une fois la réindexation terminée, ouvrez **Journal → Vérifier tous les lots en attente**.
+Une confirmation couvre les lots affichés, y compris les retours à vérifier.
+Les chemins, fichiers, identifiants et séries parentes sont contrôlés avant la
+restauration des historiques et coffrets. Les lectures divergentes sont protégées.
+Un lot en conflit reste en attente et les suivants sont examinés. Une lecture en
+cours peut suspendre le traitement. Relancez le bouton pour les lots restants.
+Le bilan indique séparément les lots contrôlés et les lots validés.
+
 ### Indexation rapide
 
 Dans **Suivi → Indexation rapide**, sélectionnez une bibliothèque de films ou de séries active pour limiter le travail, ou choisissez toute la médiathèque pour lancer la tâche générale Jellyfin. Le plugin attend que le serveur soit libre avant le démarrage. Il ne modifie ni les limites de parallélisme du serveur ni les horaires des tâches planifiées.
