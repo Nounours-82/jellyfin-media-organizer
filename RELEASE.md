@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.12
+
+Les dossiers résiduels peuvent être sélectionnés et isolés en un lot, avec un seul rafraîchissement de la médiathèque Séries.
+
 ## Jellyfin Organizer 2.19.11
 
 La confirmation des numérotations compactes fonctionne aussi lorsque les épisodes n'ont pas d'identifiants de fournisseur dans Jellyfin.

@@ -977,7 +977,7 @@ def handle(action, ids):
             except BlockingIOError:
                 raise RuntimeError("Vérification en cours. Actualisez le Journal.")
             return auto_verify(action,ids,jobs)
-    if action in ("residualMove","residualRestore","fixNumbers"):
+    if action in ("residualMove","residualBatch","residualRestore","fixNumbers"):
         import diagnostics
         return diagnostics.handle(action, ids, jobs)
     if action in ("treePreview","treeRun"):

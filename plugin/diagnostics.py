@@ -85,11 +85,12 @@ def move_folder(source, target, signature):
         raise
 
 
-def residual(action, key, jobs):
+def residual(action, key, jobs, refresh=True, planned=None):
     base = b.QUARANTINE
     b.require(base.parent==b.ROOT and base.resolve()==base, "Quarantaine invalide")
     if action=="residualMove":
-        groups = [g for g in tree.collect() if g.get("ticket")==key]
+        groups = ([planned] if planned and planned.get("ticket")==key else
+                  [g for g in tree.collect() if g.get("ticket")==key])
         b.require(len(groups)==1, "Comparaison périmée. Actualisez les séries.")
         g = groups[0]
         source = Path(g["residual"])
@@ -131,7 +132,7 @@ def residual(action, key, jobs):
         job["state"]="restored"
         message="Dossier restauré. "
     b.save(job)
-    return dict(message=message+b.refresh(job))
+    return dict(message=message+(b.refresh(job) if refresh else ""), job=job)
 
 
 def compact(show, episodes):
@@ -175,6 +176,29 @@ def compact(show, episodes):
 def handle(action, ids, jobs):
     if action=="boxAudit":
         return box_audit()
+    if action=="residualBatch":
+        b.require(0<len(ids)<=500 and len(set(ids))==len(ids), "Sélection invalide")
+        b.require(not b.pending_jobs(jobs) and not any(j["state"] in
+                  ("moving","restoring","isolating") for j in jobs),
+                  "Terminez les lots en attente")
+        selected=set(ids)
+        groups=[g for g in tree.collect() if g.get("ticket") in selected]
+        b.require(len(groups)==len(ids), "Comparaison périmée. Actualisez les séries.")
+        by_ticket={g["ticket"]:g for g in groups}
+        completed=[]
+        errors=[]
+        for key in ids:
+            try:
+                completed.append(residual("residualMove",key,jobs,False,by_ticket[key]))
+            except (RuntimeError,OSError) as exc:
+                errors.append(str(exc))
+        refresh_message=b.refresh(completed[0]["job"]) if completed else ""
+        message=f"{len(completed)} dossier(s) isolé(s). Un seul rafraîchissement Jellyfin a été demandé."
+        if errors:
+            message+=f" {len(errors)} échec(s) : "+" · ".join(errors[:3])
+        if refresh_message:
+            message+=" "+refresh_message
+        return dict(message=message,completed=[x["job"]["id"] for x in completed])
     b.require(len(ids)==1, "Sélection invalide")
     if action!="residualRestore":
         b.require(not b.pending_jobs(jobs) and not any(j["state"] in

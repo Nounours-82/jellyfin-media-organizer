@@ -324,7 +324,7 @@
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
-    const phases = {copyChoice:'Enregistrement du choix',copyVersions:'Comparaison des versions',copyFolders:'Comparaison des dossiers',copyBoxes:'Contrôle des collections',copyIsolate:'Vérification du contenu des copies',boxMerge:'Vérification des collections',boxRestore:'Restauration de la collection',inspectMedia:'Analyse de la médiathèque',boxAudit:'Comparaison des collections',residualMove:'Contrôle du dossier résiduel',residualRestore:'Restauration du dossier',fixNumbers:'Vérification de la numérotation',verifyAll:'Vérification des lots en attente',treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
+    const phases = {copyChoice:'Enregistrement du choix',copyVersions:'Comparaison des versions',copyFolders:'Comparaison des dossiers',copyBoxes:'Contrôle des collections',copyIsolate:'Vérification du contenu des copies',boxMerge:'Vérification des collections',boxRestore:'Restauration de la collection',inspectMedia:'Analyse de la médiathèque',boxAudit:'Comparaison des collections',residualMove:'Contrôle du dossier résiduel',residualBatch:'Isolement des dossiers résiduels',residualRestore:'Restauration du dossier',fixNumbers:'Vérification de la numérotation',verifyAll:'Vérification des lots en attente',treePreview:'Contrôle des noms de séries',treeRun:'Renommage des dossiers et fichiers',filmsPreview:'Simulation des films',filmsRun:'Rangement des films',filmsVerify:'Vérification des films',filmsStatus:'Bilan des films',seriesPreview:'Simulation des séries',seriesRun:'Rangement et vérification',seriesStatus:'Bilan des séries',quality:'Comparaison des résolutions et des pistes',prefer:'Vérification des deux versions',apply:'Contrôle du lot', folders:'Création des dossiers',move:'Rangement des fichiers',
       advanced:'Lecture des profils et des coffrets',versions:'Analyse des pistes audio et vidéo',
       anime:'Inventaire des animés',shows:'Bibliothèque de séries',episodes:'Classement des épisodes',
       migrate:'Contrôle du lot',snapshot:'Sauvegarde des profils et des coffrets',sync:'Restauration et contrôle des profils',
@@ -1175,7 +1175,7 @@
       const localOp={localCopies:'copies',localFolders:'treePreview',localQuality:'quality'}[op];
       const requested=op;
       if(localOp) op=localOp;
-      const writes=['apply','migrate','verify','verifyAll','undo','prefer','treeRun','seriesRun','filmsRun','fixNumbers','residualMove','residualRestore','boxMerge','boxRestore','copyIsolate','restore','purge','isolate','discardVersion'];
+      const writes=['apply','migrate','verify','verifyAll','undo','prefer','treeRun','seriesRun','filmsRun','fixNumbers','residualMove','residualBatch','residualRestore','boxMerge','boxRestore','copyIsolate','restore','purge','isolate','discardVersion'];
       const stay=writes.includes(op) && sectionKey==='Plan';
       if(writes.includes(op)) {forgetPlans();el('DeskFeedback').textContent='';}
       if(local || stay) section('Plan');
@@ -1308,6 +1308,7 @@
           if(op==='copyFolders') d.groups=d.groups.filter(g=>g.folders);
           const eligible=d.groups.filter(g=>g.token);
           const chosen=new Set(),boxes=[];
+          const residualChosen=new Set(),residualBoxes=[];
           const bar=add(list,'div','','org-line');
           const filter=add(bar,'select','');
           filter.title='Filtrer les séries';
@@ -1344,9 +1345,48 @@
           });
           run.disabled=true;
           pick.disabled=d.pending || !eligible.length;
+          const residualGroups=d.groups.filter(g=>g.ticket);
+          let residualPick=null,residualRun=null;
+          if(residualGroups.length) {
+            const residualLine=add(list,'div','','org-line');
+            residualPick=action(residualLine,'Tout cocher pour isolement',()=>{
+              const all=residualChosen.size===residualGroups.length;
+              for(const entry of residualBoxes) {entry.box.checked=!all;entry.box.onchange();}
+            });
+            residualRun=action(residualLine,'Isoler la sélection',()=>{
+              const selected=residualGroups.filter(g=>residualChosen.has(g.ticket));
+              if(d.pending || !selected.length || selected.length>500) return;
+              const names=selected.slice(0,20).map(g=>g.residual.split('/').pop()).join('\n')+
+                (selected.length>20?'\n… et '+(selected.length-20)+' autre(s) dossier(s).':'');
+              return operate('residualBatch',selected.map(g=>g.ticket),
+                'Isoler '+selected.length+' dossier(s) résiduel(s) en un lot ?\n\n'+names+
+                '\n\nLes dossiers seront mis en quarantaine. Une seule actualisation de la médiathèque Séries sera demandée. Restauration disponible dans le Journal.');
+            });
+            function syncResidual() {
+              const count=residualChosen.size;
+              residualRun.disabled=d.pending || !count || count>500;
+              residualRun.textContent=count>500?'Maximum 500 dossiers':'Isoler '+count+' dossier(s)';
+              residualPick.disabled=d.pending || !residualGroups.length;
+              residualPick.textContent=count===residualGroups.length?'Tout décocher':'Tout cocher pour isolement';
+            }
+            syncResidual();
+          }
           for(const g of [...eligible,...d.groups.filter(g=>!g.token)]) {
             const row=add(list,'div','','org-row');
             const head=add(row,'label','','org-line');
+            if(g.ticket && residualRun) {
+              const box=add(head,'input','');
+              box.type='checkbox';
+              box.disabled=d.pending;
+              residualBoxes.push({box,g});
+              box.onchange=()=>{
+                if(box.checked) residualChosen.add(g.ticket); else residualChosen.delete(g.ticket);
+                const count=residualChosen.size;
+                residualRun.disabled=d.pending || !count || count>500;
+                residualRun.textContent=count>500?'Maximum 500 dossiers':'Isoler '+count+' dossier(s)';
+                residualPick.textContent=count===residualGroups.length?'Tout décocher':'Tout cocher pour isolement';
+              };
+            }
             if(g.token) {
               const box=add(head,'input','');
               box.type='checkbox';
@@ -1535,7 +1575,7 @@
           action(list,'Consulter le journal',()=>operate('history'));
           if(['boxMerge','boxRestore','copyIsolate','copyBatch','inspectMedia','prefer'].includes(op))
             action(list,'Retour aux doublons',()=>operate(op.startsWith('box')?'copyBoxes':op==='prefer'?'copyVersions':'copies'));
-          if (['fixNumbers','residualMove','residualRestore'].includes(op)) action(list,'Actualiser les séries',()=>operate('treePreview'));
+          if (['fixNumbers','residualMove','residualBatch','residualRestore'].includes(op)) action(list,'Actualiser les séries',()=>operate('treePreview'));
           if (op==='prefer') action(list,'Comparer les autres films',()=>operate(stay?'localQuality':'quality'));
         }
       } catch {
