@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.8
+
+La page Paramètres est désormais marquée comme page principale et enregistrée avant Rangement. Jellyfin 12 la choisit ainsi pour le bouton Paramètres du plugin ; les deux pages restent accessibles dans le menu.
+
 ## Jellyfin Organizer 2.19.7
 
 Les fusions de collections en double peuvent maintenant être sélectionnées par groupe et exécutées en un lot, avec une seule actualisation Jellyfin.
