@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.14
+
+Le tableau de bord et les paramètres sont tous deux accessibles depuis le menu Jellyfin. La page Paramètres est intégrée comme un fragment Jellyfin et déclare ses composants requis.
+
 ## Jellyfin Organizer 2.19.13
 
 La page Paramètres utilise le nom exact du plugin pour le routage Jellyfin et charge son formulaire séparément, sans entrée de menu supplémentaire.

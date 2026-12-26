@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("2.19.13.0")]
+[assembly: System.Reflection.AssemblyVersion("2.19.14.0")]
 namespace Jellyfin.Plugin.Organizer;
 
 public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration
@@ -84,7 +84,7 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
         {
             Name = "OrganizerReports", DisplayName = "Jellyfin Organizer",
             EmbeddedResourcePath = "OrganizerReports.html",
-            EnableInMainMenu = false, MenuIcon = "assessment"
+            EnableInMainMenu = true, MenuIcon = "assessment"
         };
     }
     public override string Name => "Jellyfin Organizer";

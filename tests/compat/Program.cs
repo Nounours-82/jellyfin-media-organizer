@@ -25,12 +25,25 @@ Check(typeof(IPlugin).IsAssignableFrom(typeof(Plugin)), "Plugin interface");
 var plugin = (Plugin)RuntimeHelpers.GetUninitializedObject(typeof(Plugin));
 Check(plugin.Id == metadata.GetProperty("guid").GetGuid(), "Plugin ID");
 var pages = ((IHasWebPages)plugin).GetPages().ToArray();
+var settingsPage = pages.Single(p => p.Name == plugin.Name && p.EnableInMainMenu);
+using var settingsHtml = new StreamReader(assembly.GetManifestResourceStream(settingsPage.EmbeddedResourcePath)!);
+var settingsMarkup = settingsHtml.ReadToEnd();
+Check(settingsMarkup.Contains("data-require=\"emby-button,emby-input\""), "Missing Jellyfin page components");
+Check(settingsMarkup.Contains("OrganizerConfiguration.js"), "Missing settings script");
+Check(settingsMarkup.Contains("OrganizerConfiguration.css"), "Missing settings style");
+Check(settingsMarkup.Contains("name=OrganizerReports"), "Missing dashboard link");
+Check(settingsMarkup.Contains("organizerApiKey"), "Missing API key setting");
+foreach (var resource in new[] { "OrganizerConfiguration.js", "OrganizerConfiguration.css" })
+{
+    var asset = pages.Single(p => p.Name == resource);
+    Check(assembly.GetManifestResourceStream(asset.EmbeddedResourcePath) is not null,
+        $"Missing configuration asset {resource}");
+}
 var page = pages.Single(p => p.Name == "OrganizerReports");
+Check(page.EnableInMainMenu, "Dashboard is not available in the main menu");
 using var html = new StreamReader(assembly.GetManifestResourceStream(page.EmbeddedResourcePath)!);
 Check(html.ReadToEnd().Contains("orgLibrary"), "Missing library selector");
-var configPage = pages.Single(p => p.Name == "OrganizerConfiguration" && !p.EnableInMainMenu);
-using var configHtml = new StreamReader(assembly.GetManifestResourceStream(configPage.EmbeddedResourcePath)!);
-Check(configHtml.ReadToEnd().Contains("organizerApiKey"), "Missing API key setting");
+Check(pages.Count(p => p.EnableInMainMenu) == 2, "Expected separate dashboard and settings menu entries");
 var tasks = assembly.GetTypes().Where(t => !t.IsAbstract && typeof(IScheduledTask).IsAssignableFrom(t))
     .Select(t => (IScheduledTask)Activator.CreateInstance(t)!).ToArray();
 Check(tasks.Select(t => t.Key).Distinct().Count() == 4, "Expected four scheduled tasks");

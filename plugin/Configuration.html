@@ -1,11 +1,5 @@
-<!doctype html>
-<html lang="fr">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-  </head>
-  <body>
-    <div id="organizerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage">
+<div id="organizerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-button,emby-input">
       <div data-role="content">
         <main class="content-primary org-config">
           <header class="org-config-header">
@@ -54,8 +48,6 @@
           <p class="org-config-note">Si aucune clé n’est enregistrée ici, Organizer utilise <code>/etc/jellyfin/organizer/api.env</code> si ce fichier existe.</p>
         </main>
       </div>
-    </div>
-    <link rel="stylesheet" href="configurationpage?name=OrganizerConfiguration.css">
-    <script src="configurationpage?name=OrganizerConfiguration.js"></script>
-  </body>
-</html>
+  <link rel="stylesheet" href="configurationpage?name=OrganizerConfiguration.css">
+  <script src="configurationpage?name=OrganizerConfiguration.js"></script>
+</div>
