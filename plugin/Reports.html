@@ -271,6 +271,7 @@
           <button type="button" class="raised" id="orgClearMedia">Décocher</button>
           <button type="button" class="raised button-submit" id="orgIsolateMedia" disabled>Mettre en quarantaine</button>
         </div>
+        <p class="org-sub" id="orgMaintenanceHint" hidden>Sélectionnez plusieurs éléments puis mettez-les en quarantaine en une seule fois pour éviter de relancer l’analyse après chaque clic.</p>
         <div class="org-line">
           <label class="org-field">Historique des analyses
             <select is="emby-select" class="emby-select" id="orgHistory"></select>
@@ -1918,7 +1919,7 @@
           purgePreview(result);
           return;
         }
-        if(result && !result.error && op!=='emptyQuarantine') await load(true,result.name);
+        if(result && !result.error && result.name && op!=='emptyQuarantine') await load(true,result.name);
         await reversalList();
       }
     }
@@ -1944,6 +1945,7 @@
       el('Ignored').hidden=!hiddenCount;
       el('Ignored').textContent=showIgnored?'Retour aux éléments à examiner':'Afficher les éléments ignorés · '+hiddenCount;
       el('MaintenanceTools').hidden=showIgnored || !rows.some(r=>r[2]?.maintenanceId && !r[2].reviewId);
+      el('MaintenanceHint').hidden=el('MaintenanceTools').hidden;
       el('BatchTools').hidden=!rows.some(r=>r[2]?.reviewId);
       el('BestNote').textContent=showIgnored?'Les éléments ignorés ne sont jamais déplacés.':'La meilleure qualité propose la résolution supérieure. Les écarts de pistes, de durée ou de HDR exigent un choix manuel. Les cases de groupe seules ne déplacent aucune vidéo.';
       const matches = rows.filter(row => (!row[2]||inCategory(row[2])) && visibleItem(row[2]) && row.slice(0,2).join(' ').toLowerCase().includes(q));
@@ -1969,8 +1971,11 @@
           box.checked=picked.has(item.maintenanceId);
           box.onchange=()=>{if(box.checked) picked.add(item.maintenanceId);else picked.delete(item.maintenanceId);updatePicked();};
           add(choice,'span',item.partial?'Partiel ancien · vidéo finale présente. Vérifiez que le téléchargement est arrêté.':item.automatic?'Cache système':'Annexe orpheline');
-          action(row,'Corriger · mettre en quarantaine',()=>maintain('isolateMedia',[item.maintenanceId],
-            'Mettre ce fichier ou dossier en quarantaine ?\n'+item.path));
+          action(row,picked.has(item.maintenanceId)?'Retirer du lot':'Ajouter au lot',()=>{
+            if(picked.has(item.maintenanceId)) picked.delete(item.maintenanceId);
+            else picked.add(item.maintenanceId);
+            render();
+          });
         } else if(item?.comparison && item.reviewId) {
           add(row,'p',item.comparison==='duplicate'?'Contenu identique. Chaque dossier peut avoir besoin de sa propre copie.':'Même titre possible. Vérifiez la qualité, les langues et les sous-titres.','org-sub');
           const g=comparisons.get(item.reviewId);
@@ -2000,6 +2005,7 @@
         el('Note').textContent = 'Actualiser recalcule les actions. Les éléments ignorés restent dans le rapport d’origine.';
         for (const r of d.review) rows.push([r.reason,r.path,r]);
         el("MaintenanceTools").hidden=!d.review.some(r=>r.maintenanceId);
+        el('MaintenanceHint').hidden=el('MaintenanceTools').hidden;
       } else if (d.moves) {
         stat('Déplacements proposés',d.moves.length);
         stat('Collisions',d.collisions.length);
@@ -2029,6 +2035,7 @@
       showIgnored=false;
       el('Ignored').hidden=true;
       el("MaintenanceTools").hidden=true;
+      el('MaintenanceHint').hidden=true;
       const id = ++seq;
       save.disabled = true;
       report = null;
