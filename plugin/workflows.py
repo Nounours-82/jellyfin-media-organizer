@@ -633,6 +633,11 @@ def resolve(job, reverse=False, index=None):
         current = i.get("ProviderIds",{})
         if any(current.get(k) and current[k]!=v for k,v in ids.items()):
             conflict.append(r["label"])
+        elif r.get("episode"):
+            # Series, season and episode number were checked above. Some Jellyfin
+            # providers never return an episode ID, so missing IDs alone are not
+            # evidence that this uniquely indexed episode changed.
+            continue
         elif r.get("compact") and not reverse and not ids and any(current.get(k) for k in ("Tmdb","Tvdb","Imdb")):
             # Number and series identity are checked separately in resolve and finish.
             continue

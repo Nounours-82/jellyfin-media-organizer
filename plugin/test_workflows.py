@@ -83,6 +83,15 @@ class WorkflowTests(unittest.TestCase):
         b.restore(job)
         self.assertFalse((self.base/"Saison 01").exists())
 
+    def test_episode_numbering_is_enough_when_provider_id_is_missing(self):
+        rows=w.season_plan("abc")
+        job=b.execute(rows,[])
+        for item in self.eps:
+            item["Path"]=str(b.destination(next(r for r in rows if r["item"]==item["Id"])))
+        self.eps[2]["ProviderIds"]={}
+        w.resolve(job)
+        b.restore(job)
+
     def test_episode_conflict(self):
         self.eps[0]["IndexNumber"]=7
         self.assertTrue(any("Numérotation" in r["reason"] for r in w.season_plan("abc")))

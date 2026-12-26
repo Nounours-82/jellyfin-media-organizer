@@ -65,8 +65,9 @@ def classify(row, index):
     fields = ("Tmdb","Imdb","Tvdb") if row.get("episode") else ("Tmdb","Imdb")
     if any(ids.get(k) and v and k in fields and ids[k]!=v for k,v in row["providers"].items()):
         return "conflicts"
-    if not ids or (row.get("episode") and any(item.get(k) is None for k in
-                    ("SeriesId","ParentIndexNumber","IndexNumber"))):
+    if ((not ids and not row.get("episode")) or
+            (row.get("episode") and any(item.get(k) is None for k in
+                    ("SeriesId","ParentIndexNumber","IndexNumber")))):
         return "incomplete"
     try:
         w.resolve({"rows":[dict(row)]},False,index)

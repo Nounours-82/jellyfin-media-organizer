@@ -1,3 +1,3 @@
-## Jellyfin Organizer 2.19.1
+## Jellyfin Organizer 2.19.2
 
-La vérification des lots de séries attend maintenant que Jellyfin ait réindexé l’identité et la numérotation des épisodes. Le rafraîchissement récursif de la médiathèque est demandé pour inclure les épisodes imbriqués.
+La v?rification des ?pisodes accepte les fiches sans identifiant fournisseur quand Jellyfin confirme leur s?rie, saison et num?ro. Les identifiants pr?sents mais diff?rents restent bloquants.
