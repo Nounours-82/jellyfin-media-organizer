@@ -1,3 +1,11 @@
+## Jellyfin Organizer 2.19.16
+
+Les signalements hors saison ouvrent le traitement groupé Par saison. Les vidéos non indexées ne renvoient plus vers une indexation générale ; le rapport invite à comparer les épisodes Jellyfin. Le traitement ne confond plus les tags d’encodage comme `x265-5.1` avec une numérotation d’épisode double.
+
+## Jellyfin Organizer 2.19.15
+
+Le détecteur d’épisodes doubles ne confond plus les tags d’encodage vidéo comme `x265-5.1` avec une numérotation. Les vrais épisodes doubles restent bloqués pour vérification.
+
 ## Jellyfin Organizer 2.19.14
 
 Le tableau de bord et les paramètres sont tous deux accessibles depuis le menu Jellyfin. La page Paramètres est intégrée comme un fragment Jellyfin et déclare ses composants requis.

@@ -13,6 +13,9 @@ from batches import org, require
 
 FIELDS = ("Played", "PlayCount", "PlaybackPositionTicks", "IsFavorite", "Rating", "Likes", "LastPlayedDate")
 EP = re.compile(r"(?i)(?<![a-z0-9])(?:s(\d{1,2})[ ._-]*e(\d{1,3})|(\d{1,2})x(\d{1,3})|s(\d\d)(\d\d))(?!\d)")
+MULTI_EP = re.compile(r"(?i)(?<![a-z0-9])(?:s\d{1,2}[ ._-]*e\d{1,3}(?:[ ._-]*e\d{1,3})+|"
+                      r"\d{1,2}x\d{1,3}(?:[ ._-]*(?:x\d{1,3}|\d{1,2}x\d{1,3})))"
+                      r"(?![a-z0-9])")
 
 
 def numbering(stem):
@@ -401,7 +404,7 @@ def season_plan(scope):
             require(not item.get("multiple") and not item.get("IndexNumberEnd")
                     and not item.get("LockData") and not item.get("LockedFields"), "Épisode multiple ou verrouillé")
             require(match==(season,number) and len(EP.findall(p.stem))==1
-                    and not re.search(r"(?i)[ex]\d+(?:[ex]|-[ex]?)\d+",p.stem), "Numérotation à confirmer")
+                    and not MULTI_EP.search(p.stem), "Numérotation à confirmer")
             require(anime or any(row["providers"].get(k) for k in ("Tmdb","Tvdb","Imdb")),
                     "Épisode sans référence externe")
             require(len(existing[season])<=1, "Deux dossiers pour cette saison")

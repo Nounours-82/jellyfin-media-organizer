@@ -43,7 +43,7 @@ def plan(show, episodes):
                 and not p.parent.name.startswith((".", "@", "#")), "Épisode hors saison : "+p.name)
         require(isinstance(season,int) and season>=0 and isinstance(number,int) and number>0
                 and w.numbering(p.stem)==(season,number) and len(w.EP.findall(p.stem))==1
-                and not re.search(r"(?i)[ex]\d+(?:[ex]|-[ex]?)\d+",p.stem), "Numérotation à confirmer : "+p.name)
+                and not w.MULTI_EP.search(p.stem), "Numérotation à confirmer : "+p.name)
         require(not item.get("LockData") and not item.get("LockedFields") and not item.get("IndexNumberEnd")
                 and (season,number) not in numbers, "Épisode verrouillé, multiple ou en double")
         numbers.add((season,number))

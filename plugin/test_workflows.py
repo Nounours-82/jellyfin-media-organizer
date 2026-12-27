@@ -32,6 +32,12 @@ class WorkflowTests(unittest.TestCase):
         self.addCleanup(p.stop)
         return p.start()
 
+    def test_release_codec_is_not_a_double_episode(self):
+        self.assertFalse(w.MULTI_EP.search("Shameless.US.S06E01.MULTI.1080p.BluRay.x265-5.1-Papaya"))
+        self.assertTrue(w.MULTI_EP.search("NCIS.LA.S03E23E24.FRENCH.DVDRip"))
+        self.assertTrue(w.MULTI_EP.search("Show.1x12-1x13"))
+        self.assertFalse(w.MULTI_EP.search("Snowpiercer.S01E01.MULTi.1080p.WEB.x264-FW"))
+
     def test_empty_episode_directories(self):
         import cleanup_series
         nested = self.base/"old"/"nested"

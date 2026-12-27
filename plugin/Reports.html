@@ -1432,12 +1432,13 @@
               } else {
                 const advice={'Numérotation à confirmer':'Vérifiez la saison et le numéro dans Jellyfin. Conservez les deux numéros pour un épisode double.',
                   'Chemins en collision':'Deux chemins se chevauchent ou diffèrent uniquement par la casse. Vérifiez les noms avant de renommer.',
-                  'Épisode hors saison':'Contrôlez le dossier de saison et les éventuelles parties de cet épisode.',
-                  'Vidéo non indexée':'Lancez une indexation dans Suivi puis actualisez. Vérifiez les épisodes doubles.',
+                  'Épisode hors saison':'Utilisez Par saison pour déplacer les épisodes indexés en lot.',
+                  'Vidéo non indexée':'Jellyfin ne relie pas ce fichier à une fiche. Comparez les épisodes indexés pour repérer un numéro déjà utilisé ou un épisode double.',
                   'Épisode sans référence':'Actualisez les métadonnées de cet épisode dans Jellyfin et vérifiez ses identifiants.'};
                 add(row,'p',advice[record.type]||'Contrôlez le dossier et son identification dans Jellyfin.');
                 if(g.showId) action(row,'Examiner les épisodes',()=>operate('episodes',[g.showId]));
-                action(row,'Ouvrir le suivi',()=>{section('Track');return track();});
+                if(record.type==='Épisode hors saison') action(row,'Ouvrir Par saison',()=>operate('seriesPreview'));
+                else if(record.type!=='Vidéo non indexée') action(row,'Ouvrir le suivi',()=>{section('Track');return track();});
               }
               const ignore=action(row,record.ignored?'Réafficher':'Ignorer sur ce navigateur',()=>{
                 record.ignored=!record.ignored;

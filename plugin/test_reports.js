@@ -298,7 +298,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
        folders:[{path:'/Main',videos:['episode.mkv'],trailers:[],images:1}]},
       {source:'/Done',reason:'Déjà rangé'}]});
     await nodes['#orgMode'].onchange();
-    const [bar,buttons,dup,done]=nodes['#orgList'].children;
+    const [bar,buttons,residualButtons,dup,done]=nodes['#orgList'].children;
     const filter=bar.children[0];
     filter.value='Doublons'; filter.onchange();
     assert(done.hidden && !dup.hidden);
@@ -310,7 +310,7 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     nodes['#orgMode'].value='boxAudit';
     context.ApiClient.ajax=async()=>({groups:[{ref:'87359',identical:true,boxes:[{name:'Saga',titles:['Film']}]}]});
     await nodes['#orgMode'].onchange();
-    assert(nodes['#orgList'].children[0].children[0].textContent.includes('87359'));
+    assert(nodes['#orgList'].children.some(row=>row.children.some(child=>child.textContent.includes('87359'))));
     const copyRow={token:'d'.repeat(64),decision:'open',potential:1000,trailer:true,
         files:['a','b'].map(x=>({path:'/Films/'+x+'/trailers/test.mp4',size:1000,technical:'1080p',choice:x.repeat(64)}))};
     context.ApiClient.ajax=async opts=>{
