@@ -2,7 +2,8 @@
 
 ### Correctif 3.0.0.1
 
-- Compatibilité corrigée : plugin retargeté en `.NET 8` pour éviter l'état `NotSupported` côté Jellyfin.
+- Publication d'une révision patch `3.0.0.1` pour exposer une nouvelle mise à jour dans Jellyfin.
+- Aucun changement fonctionnel V3 supplémentaire : ce patch stabilise la diffusion (version, package, manifeste).
 
 ### Base V3 (changelog réinitialisé)
 
