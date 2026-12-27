@@ -5,6 +5,7 @@ reports/
 *.bak
 __pycache__/
 *.pyc
+.dotnet/
 bin/
 obj/
 dist/

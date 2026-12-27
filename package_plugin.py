@@ -10,6 +10,26 @@ ROOT = Path(__file__).resolve().parent
 REPO = "Nounours-82/jellyfin-media-organizer"
 
 
+def _release_notes_for_version(notes_text, version):
+    parts = version.split(".")
+    short_version = ".".join(parts[:3]) if len(parts) >= 3 else version
+    header = f"## Jellyfin Organizer {short_version}"
+    lines = notes_text.splitlines()
+    start = None
+    for idx, line in enumerate(lines):
+        if line.strip() == header:
+            start = idx
+            break
+    if start is None:
+        return notes_text.strip()
+    end = len(lines)
+    for idx in range(start + 1, len(lines)):
+        if lines[idx].startswith("## "):
+            end = idx
+            break
+    return "\n".join(lines[start:end]).strip()
+
+
 def build(dll):
     plugin = ROOT / "plugin"
     meta = json.loads((plugin / "meta.json").read_text(encoding="utf-8"))
@@ -40,7 +60,7 @@ def build(dll):
     package["imageUrl"] = f"https://raw.githubusercontent.com/{REPO}/v{version}/plugin/logo.png"
     release = {
         "version": version,
-        "changelog": (ROOT / "RELEASE.md").read_text(encoding="utf-8").strip(),
+        "changelog": _release_notes_for_version((ROOT / "RELEASE.md").read_text(encoding="utf-8"), version),
         "targetAbi": meta["targetAbi"],
         "sourceUrl": f"https://github.com/{REPO}/releases/download/v{version}/{archive.name}",
         "checksum": hashlib.md5(data, usedforsecurity=False).hexdigest(),
