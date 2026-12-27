@@ -1,3 +1,8 @@
+## Jellyfin Organizer 3.0.0
+
+Le menu ne montre plus l’entrée Paramètres en double : seul le tableau de bord reste visible, tout en conservant l’ouverture de la configuration depuis la fiche du plugin.
+
+La relance d’un traitement groupé Séries après interruption ne redemande plus les indexations déjà lancées. Les rafraîchissements réussis sont mémorisés et repris uniquement sur les séries restantes.
 ## Jellyfin Organizer 2.19.18
 
 Le menu Jellyfin distingue les pages Paramètres et tableau de bord tout en gardant la route de configuration attendue par Jellyfin. Les rafraîchissements complets rapprochés d’une même médiathèque sont regroupés pour éviter les indexations relancées après plusieurs renommages de dossiers racine.
