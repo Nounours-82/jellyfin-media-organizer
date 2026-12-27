@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.18
+
+Le menu Jellyfin distingue les pages Paramètres et tableau de bord tout en gardant la route de configuration attendue par Jellyfin. Les rafraîchissements complets rapprochés d’une même médiathèque sont regroupés pour éviter les indexations relancées après plusieurs renommages de dossiers racine.
+
 ## Jellyfin Organizer 2.19.17
 
 Les signalements d’épisodes hors saison peuvent préparer un aperçu groupé ciblé sur les séries concernées. Les conflits et épisodes ambigus restent visibles dans les exclusions avant confirmation.

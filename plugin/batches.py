@@ -454,11 +454,46 @@ def refresh(job):
         needed = {str(ROOT/r["library"]) for r in job["rows"]}
         if any(r.get("episode") for r in job["rows"]):
             needed.add(str(ROOT/"Serie"))
-        for lib in api("/Library/VirtualFolders"):
+        libraries = api("/Library/VirtualFolders")
+        refresh_task = next((t for t in api("/ScheduledTasks")
+                             if t.get("Key") == "RefreshLibrary"), None)
+        scan_active = bool(refresh_task and refresh_task.get("State") != "Idle")
+        scan_active = scan_active or any(
+            v.get("RefreshStatus") in ("Active", "Queued", "Pending")
+            for v in libraries
+        )
+        marker_path = STATE/"library-refresh-requests.json"
+        try:
+            markers = json.loads(marker_path.read_text())
+            if not isinstance(markers, dict):
+                markers = {}
+        except (OSError, ValueError):
+            markers = {}
+        now = time.time()
+        markers = {key: value for key, value in markers.items()
+                   if isinstance(value, (int, float)) and now-value < 600}
+        coalesced = False
+        for lib in libraries:
             if needed.intersection(lib.get("Locations") or []):
-                api("/Items/"+lib["ItemId"]+"/Refresh?Recursive=true", "POST")
+                key = lib["ItemId"]
+                if scan_active or now-markers.get(key, 0) < 180:
+                    coalesced = True
+                else:
+                    markers[key] = now
+                    w.private_write(marker_path, markers)
+                    try:
+                        api("/Items/"+key+"/Refresh?Recursive=true", "POST")
+                    except Exception:
+                        markers.pop(key, None)
+                        if markers:
+                            w.private_write(marker_path, markers)
+                        else:
+                            marker_path.unlink(missing_ok=True)
+                        raise
                 needed.difference_update(lib["Locations"])
         require(not needed, "Bibliothèque manquante")
+        if coalesced:
+            return "Indexation déjà en cours ou demandée récemment pour cette médiathèque ; aucun nouveau balayage n'a été lancé."
         return "Réindexation demandée. Vérifiez le lot dans quelques minutes."
     except Exception:
         return "Lancez l’analyse des bibliothèques Jellyfin, puis vérifiez le lot."
