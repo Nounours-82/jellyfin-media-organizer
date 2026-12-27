@@ -50,6 +50,12 @@ class BulkTests(unittest.TestCase):
             result[key].append(dict(self.eps[g["scope"]][0], Path=key))
         return result
 
+    def test_scoped_preview_only_includes_selected_series(self):
+        state = sb.preview(["One"])
+        self.assertEqual([group["scope"] for group in state["groups"]], ["One"])
+        self.assertEqual(state["total"], 1)
+        self.assertEqual(state["groups"][0]["name"], "One")
+
     def test_interruption_and_conflict(self):
         capture = w.capture
         with patch.object(w,"capture", side_effect=[capture([dict(providers={})]),ConnectionError()]):

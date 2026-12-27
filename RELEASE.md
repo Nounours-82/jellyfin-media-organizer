@@ -1,3 +1,7 @@
+## Jellyfin Organizer 2.19.17
+
+Les signalements d’épisodes hors saison peuvent préparer un aperçu groupé ciblé sur les séries concernées. Les conflits et épisodes ambigus restent visibles dans les exclusions avant confirmation.
+
 ## Jellyfin Organizer 2.19.16
 
 Les signalements hors saison ouvrent le traitement groupé Par saison. Les vidéos non indexées ne renvoient plus vers une indexation générale ; le rapport invite à comparer les épisodes Jellyfin. Le traitement ne confond plus les tags d’encodage comme `x265-5.1` avec une numérotation d’épisode double.

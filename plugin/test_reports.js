@@ -296,16 +296,27 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     context.ApiClient.ajax=async()=>({groups:[
       {source:'/Main',reason:'Plusieurs séries avec la même référence',ref:'123',ticket:'abc',keep:'/Main',residual:'/Old',
        folders:[{path:'/Main',videos:['episode.mkv'],trailers:[],images:1}]},
-      {source:'/Done',reason:'Déjà rangé'}]});
+      {source:'/Done',reason:'Déjà rangé'},
+      {source:'/Season',showId:'show-1',reason:'Épisode hors saison : file.mkv'}]});
     await nodes['#orgMode'].onchange();
-    const [bar,buttons,residualButtons,dup,done]=nodes['#orgList'].children;
-    const filter=bar.children[0];
+    const [bar,buttons,residualButtons,dup,done,season]=nodes['#orgList'].children;
+    const filter=bar.children.find(x=>x.children.some(option=>option.textContent.startsWith('Toutes')));
     filter.value='Doublons'; filter.onchange();
     assert(done.hidden && !dup.hidden);
     dup.children.at(-1).onclick();
     assert(dup.hidden);
     filter.value='Ignorées';filter.onchange();
     assert(!dup.hidden);
+    const batchButton=bar.children.find(x=>x.textContent.startsWith('Préparer le lot hors saison'));
+    assert(batchButton);
+    let batchRequest;
+    context.ApiClient.ajax=async opts=>{
+      batchRequest=opts;
+      return {phase:'preview',total:0,moved:0,verified:0,groups:[],excluded:{},issues:[],removed:0};
+    };
+    await batchButton.onclick();
+    assert(batchRequest.url.endsWith('/seriesPreview'));
+    assert.deepEqual(JSON.parse(batchRequest.data),['show-1']);
     select('f');
     nodes['#orgMode'].value='boxAudit';
     context.ApiClient.ajax=async()=>({groups:[{ref:'87359',identical:true,boxes:[{name:'Saga',titles:['Film']}]}]});

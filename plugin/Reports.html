@@ -1310,6 +1310,8 @@
           const chosen=new Set(),boxes=[];
           const residualChosen=new Set(),residualBoxes=[];
           const bar=add(list,'div','','org-line');
+          const outOfSeason=[...new Set(d.groups.filter(g=>g.showId && (g.reason||'').startsWith('Épisode hors saison')).map(g=>g.showId))];
+          if(outOfSeason.length) action(bar,'Préparer le lot hors saison · '+outOfSeason.length+' séries',()=>operate('seriesPreview',outOfSeason));
           const filter=add(bar,'select','');
           filter.title='Filtrer les séries';
           const records=[];
@@ -1437,7 +1439,7 @@
                   'Épisode sans référence':'Actualisez les métadonnées de cet épisode dans Jellyfin et vérifiez ses identifiants.'};
                 add(row,'p',advice[record.type]||'Contrôlez le dossier et son identification dans Jellyfin.');
                 if(g.showId) action(row,'Examiner les épisodes',()=>operate('episodes',[g.showId]));
-                if(record.type==='Épisode hors saison') action(row,'Ouvrir Par saison',()=>operate('seriesPreview'));
+                if(record.type==='Épisode hors saison') action(row,'Ouvrir Par saison',()=>operate('seriesPreview',[g.showId]));
                 else if(record.type!=='Vidéo non indexée') action(row,'Ouvrir le suivi',()=>{section('Track');return track();});
               }
               const ignore=action(row,record.ignored?'Réafficher':'Ignorer sur ce navigateur',()=>{

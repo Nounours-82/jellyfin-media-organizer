@@ -23,9 +23,15 @@ def load():
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def preview():
+def preview(scopes=None):
     groups, excluded = [], []
     shows = w.shows()
+    if scopes is not None:
+        wanted = set(scopes)
+        b.require(len(wanted) == len(scopes) and all(isinstance(x, str) and x for x in scopes),
+                  "Sélection de séries incorrecte")
+        shows = [show for show in shows if show["id"] in wanted]
+        b.require(len(shows) == len(wanted), "Une série a changé, actualisez le rapport.")
     for pos, show in enumerate(shows):
         b.progress("seriesPreview", pos, len(shows), show["name"])
         rows = w.season_plan(show["id"])
@@ -34,7 +40,8 @@ def preview():
         if ids:
             groups.append(dict(scope=show["id"], name=show["name"], ids=ids))
     groups.sort(key=lambda g:g["scope"])
-    return dict(token=b.identity(groups), groups=groups, excluded=excluded, jobs=[],
+    return dict(token=b.identity(groups), scopes=list(scopes) if scopes is not None else None,
+                groups=groups, excluded=excluded, jobs=[],
                 total=sum(len(g["ids"]) for g in groups), moved=0, verified=0,
                 phase="preview", issues=[], removed=[])
 
@@ -147,14 +154,18 @@ def handle(action, ids, jobs):
     if action == "seriesStatus":
         return summary(state) if state else {"phase":"empty"}
     if action == "seriesPreview":
-        if state and state["phase"]!="finished":
+        if state and state["phase"] not in ("finished", "preview"):
             return summary(state)
-        return summary(preview())
+        state = preview(ids if ids else None)
+        checkpoint(state)
+        return summary(state)
     b.require(len(ids)==1, "Confirmation absente")
-    if not state or state["phase"]=="finished":
-        state = preview()
+    if not state or state["phase"] in ("finished", "preview"):
+        scopes = state.get("scopes") if state and state["phase"] == "preview" else None
+        state = preview(scopes)
         b.require(state["total"] and ids==[state["token"]], "Plan périmé, relancez la simulation.")
         state.update(phase="moving", run=uuid.uuid4().hex)
+        checkpoint(state)
     b.require(ids==[state["token"]], "Traitement différent")
     reconcile(state, jobs)
     b.idle()
