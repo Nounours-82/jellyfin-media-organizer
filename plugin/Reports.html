@@ -1076,7 +1076,6 @@
     el('DeskAuto').onclick=()=>deskRun(deskData?.queued?'autoCancel':'autoArm');
 
     function section(key) {
-      if(!enabledTabs.includes(key)) key='Plan';
       sectionKey=key;
       el('Desk').hidden=key!=='Plan';
       if(key!=='Plan') {stopDesk();rememberPlan();}
