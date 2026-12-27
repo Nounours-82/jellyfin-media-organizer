@@ -172,11 +172,11 @@ Le nettoyage produit une liste à examiner et ne supprime aucun fichier.
 
 ## Construire une version
 
-Avec le SDK .NET 10 et les bibliothèques de Jellyfin 12.4, synchroniser la version dans `plugin/meta.json`, `plugin/Organizer.cs` et le projet .NET. Actualiser `RELEASE.md` puis exécuter depuis la racine du dépôt.
+Avec le SDK .NET 8 (ou supérieur) et les bibliothèques de Jellyfin 12.4, synchroniser la version dans `plugin/meta.json`, `plugin/Organizer.cs` et le projet .NET. Actualiser `RELEASE.md` puis exécuter depuis la racine du dépôt.
 
 ```bash
 dotnet build plugin -c Release -p:JellyfinBin=/usr/lib/jellyfin/bin
-python3 package_plugin.py plugin/bin/Release/net10.0/Jellyfin.Plugin.Organizer.dll
+python3 package_plugin.py plugin/bin/Release/net8.0/Jellyfin.Plugin.Organizer.dll
 ```
 
 Publier le ZIP et son fichier SHA-256 depuis `dist/` dans une release GitHub portant le tag `v` suivi des quatre composantes de la version. Vérifier le téléchargement public et publier le manifeste à la racine de la branche `main`. Les versions publiées conservent leurs URL et leurs empreintes.
