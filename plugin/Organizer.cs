@@ -68,7 +68,7 @@ public sealed class Plugin : BasePlugin<Configuration>, MediaBrowser.Model.Plugi
         {
             Name = Name, DisplayName = "Jellyfin Organizer · Paramètres",
             EmbeddedResourcePath = "OrganizerConfiguration.html",
-            EnableInMainMenu = true, MenuIcon = "settings"
+            EnableInMainMenu = false, MenuIcon = "settings"
         };
         yield return new()
         {
