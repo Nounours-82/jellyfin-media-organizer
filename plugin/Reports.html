@@ -321,6 +321,9 @@
     let plan = [], busy = false, max = 25;
     let mode = '', scope = 'none', subject = '', searchSeq = 0;
     const planModes = ['plan','advanced','versions','anime','episodes'];
+    const simpleV3Beta = true;
+    const navTabs = ['Plan','Jobs','Copies','ShowReports','Track'];
+    const enabledTabs = simpleV3Beta ? ['Plan','ShowReports','Jobs'] : navTabs;
     const unit = () => ['episodes','anime'].includes(mode) ? 'épisodes' : 'films';
     const selected = new Set(), list = el('List');
     const msg = text => { el('Message').textContent = text; };
@@ -1073,6 +1076,7 @@
     el('DeskAuto').onclick=()=>deskRun(deskData?.queued?'autoCancel':'autoArm');
 
     function section(key) {
+      if(!enabledTabs.includes(key)) key='Plan';
       sectionKey=key;
       el('Desk').hidden=key!=='Plan';
       if(key!=='Plan') {stopDesk();rememberPlan();}
@@ -1080,13 +1084,19 @@
       leaveJournal();
       if(key!=='Track') leaveTracking();
       el('Tracking').hidden=key!=='Track';
-      for (const tab of ['Plan','Jobs','Copies','ShowReports','Track'])
+      for (const tab of navTabs)
         el(tab).setAttribute('aria-pressed',String(tab===key));
       el('Reports').hidden = key!=='ShowReports';
       el('Work').hidden = key==='ShowReports'||key==='Track';
       el('Modes').hidden = key!=='Plan';
       if (el('Finder').open) el('Finder').close();
       ++searchSeq;
+    }
+    function applyV3BetaUi() {
+      for(const tab of navTabs) el(tab).hidden=!enabledTabs.includes(tab);
+      if(simpleV3Beta) {
+        el('DeskScan').hidden=true;
+      }
     }
     async function request(op,ids) {
       const reply = await ApiClient.ajax({type:'POST',url:ApiClient.getUrl('Organizer/Reports/operation/'+op),
@@ -1426,11 +1436,12 @@
                     'Mettre en quarantaine '+g.residual+' avec ses images et éventuelles bandes-annonces ? Conserver '+g.keep+' et demander la réindexation. Retour possible depuis le Journal.')).disabled=d.pending;
                 }
               } else if(g.numberToken) {
-                const details=add(row,'details','');
-                add(details,'summary','Vérifier les '+g.proposals.length+' changements proposés, annexes comprises');
-                for(const [a,z] of g.proposals) add(details,'p',a+' → '+z,'org-sub');
-                action(details,'Confirmer la numérotation',()=>operate('fixNumbers',[g.numberToken],
+                action(row,'Confirmer la numérotation',()=>operate('fixNumbers',[g.numberToken],
                   'Confirmez-vous les saisons et épisodes affichés ? Les fichiers et annexes seront renommés. Vérifiez le lot après réindexation.')).disabled=d.pending;
+                if(g.showId) action(row,'Examiner les épisodes',()=>operate('episodes',[g.showId]));
+                const details=add(row,'details','');
+                add(details,'summary','Voir les '+g.proposals.length+' changements proposés, annexes comprises');
+                for(const [a,z] of g.proposals) add(details,'p',a+' → '+z,'org-sub');
               } else {
                 const advice={'Numérotation à confirmer':'Vérifiez la saison et le numéro dans Jellyfin. Conservez les deux numéros pour un épisode double.',
                   'Chemins en collision':'Deux chemins se chevauchent ou diffèrent uniquement par la casse. Vérifiez les noms avant de renommer.',
@@ -1439,8 +1450,9 @@
                   'Épisode sans référence':'Actualisez les métadonnées de cet épisode dans Jellyfin et vérifiez ses identifiants.'};
                 add(row,'p',advice[record.type]||'Contrôlez le dossier et son identification dans Jellyfin.');
                 if(g.showId) action(row,'Examiner les épisodes',()=>operate('episodes',[g.showId]));
+                if(record.type==='Vidéo non indexée' && g.showId) action(row,'Ouvrir Par saison',()=>operate('seriesPreview',[g.showId]));
                 if(record.type==='Épisode hors saison') action(row,'Ouvrir Par saison',()=>operate('seriesPreview',[g.showId]));
-                else if(record.type!=='Vidéo non indexée') action(row,'Ouvrir le suivi',()=>{section('Track');return track();});
+                action(row,'Ouvrir le suivi',()=>{section('Track');return track();});
               }
               const ignore=action(row,record.ignored?'Réafficher':'Ignorer sur ce navigateur',()=>{
                 record.ignored=!record.ignored;
@@ -2210,6 +2222,7 @@
     el('More').onclick = () => { limit += 60; render(); };
     page.addEventListener('pageshow',() => {
       active = true;
+      applyV3BetaUi();
       showVersion();
       if (!busy) libraries();
       stopWatch();
