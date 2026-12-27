@@ -1,5 +1,9 @@
 ## Jellyfin Organizer 3.0.0
 
+### Correctif 3.0.0.1
+
+- Compatibilité corrigée : plugin retargeté en `.NET 8` pour éviter l'état `NotSupported` côté Jellyfin.
+
 ### Base V3 (changelog réinitialisé)
 
 - Suppression du doublon "Paramètres" dans le menu Jellyfin : le tableau de bord reste visible, la page de configuration reste accessible depuis la fiche du plugin.
