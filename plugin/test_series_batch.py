@@ -79,8 +79,37 @@ class BulkTests(unittest.TestCase):
             sb.execute(self.state)
         self.assertEqual(self.state["phase"], "finished")
         self.assertEqual(len(self.state["removed"]),2)
-        self.assertEqual(self.calls.count(("/Items/library/Refresh?Recursive=true","POST")),1)
+        posts = [call for call in self.calls if call[1] == "POST" and call[0].endswith("/Refresh?Recursive=true")]
+        self.assertEqual(len(posts), 2)
         self.assertTrue((b.STATE/"series-summary-test.json").is_file())
+
+    def test_refresh_resume_skips_already_refreshed_scopes(self):
+        state = sb.preview()
+        for group in state["groups"]:
+            group["job"] = "job-" + group["scope"]
+        state.update(phase="refresh", run="retry")
+        attempt = {"fail": True}
+
+        def flaky(path, method="GET"):
+            self.calls.append((path, method))
+            if method == "POST" and path.endswith("/Two/Refresh?Recursive=true") and attempt["fail"]:
+                attempt["fail"] = False
+                raise ConnectionError("temporary")
+            return [{"Locations": [str(b.ROOT/"Serie")], "ItemId": "library"}]
+
+        with patch.object(b, "api", side_effect=flaky), patch.object(sb, "verify", return_value=None):
+            with self.assertRaises(ConnectionError):
+                sb.execute(state)
+            self.assertEqual(state.get("refreshedScopes"), ["One"])
+            sb.execute(state)
+
+        self.assertEqual(
+            self.calls.count(("/Items/One/Refresh?Recursive=true", "POST")),
+            1,
+            "La série déjà indexée ne doit pas être redemandée après reprise",
+        )
+        self.assertEqual(state["phase"], "verifying")
+        self.assertNotIn("refreshedScopes", state)
 
     def test_changed_selection(self):
         Path(self.eps["One"][0]["Path"]).write_bytes(b"replacement")

@@ -137,17 +137,25 @@ def execute(state):
         b.idle()
         scopes = sorted({g["scope"] for g in state["groups"] if g.get("job") and g.get("scope")})
         if scopes:
-            for scope in scopes:
+            done = set(state.get("refreshedScopes") or [])
+            for scope in (s for s in scopes if s not in done):
                 b.idle()
                 b.api("/Items/"+scope+"/Refresh?Recursive=true", "POST")
+                done.add(scope)
+                state["refreshedScopes"] = sorted(done)
+                checkpoint(state)
         else:
-            lib, = [v for v in b.api("/Library/VirtualFolders")
-                    if str(b.ROOT/"Serie") in (v.get("Locations") or [])]
-            b.api("/Items/"+lib["ItemId"]+"/Refresh?Recursive=true", "POST")
+            if not state.get("libraryRefreshed"):
+                lib, = [v for v in b.api("/Library/VirtualFolders")
+                        if str(b.ROOT/"Serie") in (v.get("Locations") or [])]
+                b.api("/Items/"+lib["ItemId"]+"/Refresh?Recursive=true", "POST")
+                state["libraryRefreshed"] = True
+                checkpoint(state)
         state["phase"] = "verifying"
+        state.pop("refreshedScopes", None)
+        state.pop("libraryRefreshed", None)
         checkpoint(state)
     verify(state)
-
 
 def handle(action, ids, jobs):
     state = load()
