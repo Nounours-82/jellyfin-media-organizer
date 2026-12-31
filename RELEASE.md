@@ -1,10 +1,12 @@
 ## Jellyfin Organizer 3.0.0
 
+### 3.0.0.3
+
+- Les fichiers à corriger se renomment directement sur la carte de la série, sans lot à vérifier.
+
 ### 3.0.0.2
 
-- Correction en un clic des noms « Titre - 01 - Épisode » : la saison vient du dossier.
 - Les épisodes doubles consécutifs (S09E19E20) peuvent être rangés.
-- La raison est affichée quand la correction automatique est impossible.
 
 ### Correctif 3.0.0.1
 

@@ -519,3 +519,18 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();
+
+// Correction directe : un seul appel, sur la même page.
+(async () => {
+    const source=html.slice(html.indexOf('function quickEditor('),html.indexOf('async function request('));
+    const made=[], sent=[];
+    const make=(parent,tag,text)=>{const n={tag,textContent:text,style:{},remove(){}}; made.push(n); return n;};
+    const editor=new Function('add','action','request','forgetPlans', source+'return quickEditor;')(
+        make, (parent,text,fn)=>{const n=make(parent,'button',text); n.onclick=fn; return n;},
+        async (op,ids)=>{sent.push([op,ids]); return {message:'ok',undo:'u1'};}, ()=>{});
+    editor({},{showId:'id',files:[{token:'t',folder:'.',name:'Old - 01',ext:'.avi',proposed:'Old - S01E01',issue:'x',size:1}]});
+    await made.find(n=>n.textContent==='Renommer').onclick();
+    await made.find(n=>n.textContent==='Annuler ce renommage').onclick();
+    assert.deepEqual(sent,[['quickRename',['id','t','Old - S01E01']],['quickUndo',['u1']]]);
+    console.log('Correction directe OK');
+})().catch(error => { console.error(error); process.exit(1); });

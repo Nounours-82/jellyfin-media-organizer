@@ -136,32 +136,7 @@ class TreeTests(unittest.TestCase):
             self.assertEqual((residual/"poster.jpg").read_bytes(),b"poster")
             self.assertEqual((residual/"trailers"/"demo.mp4").read_bytes(),b"trailer")
 
-    def test_compact_numbering(self):
-        path=self.src.with_name("Old S0101.mkv")
-        self.src.rename(path)
-        path.with_suffix(".nfo").touch()
-        ep=dict(self.ep,Path=str(path),ParentIndexNumber=None,IndexNumber=None,ProviderIds={})
-        with self.assertRaises(RuntimeError):
-            diag.compact(self.show,[dict(ep,IndexNumber=3)])
-        group=diag.compact(self.show,[ep])
-        job=tree.apply(group)
-        new=path.with_name("Old - S01E01.mkv")
-        self.assertTrue(new.with_suffix(".nfo").exists())
-        from collections import defaultdict
-        idx=defaultdict(list,{str(new):[dict(self.ep,Id="new",SeriesId="id")]})
-        w.finish(job,"verify",idx,parents=[self.show])
-        self.assertEqual(job["state"],"verified")
-        tree.restore(job)
-        self.assertTrue(path.exists())
 
-    def test_number_without_season(self):
-        path=self.src.with_name("Old - 01 - Mystic Falls.avi")
-        self.src.rename(path)
-        ep=dict(self.ep,Path=str(path),ParentIndexNumber=None,IndexNumber=None)
-        group=diag.compact(self.show,[ep])
-        self.assertEqual(Path(group["tree"][0][1]).name,"Old - S01E01 - Mystic Falls.avi")
-        with self.assertRaises(RuntimeError):
-            diag.compact(self.show,[dict(ep,ParentIndexNumber=2)])
 
     def test_season_folder_names(self):
         for name in ("Saison 1","season_01","Old S01","Old - Saison 1 [1080p]"):

@@ -329,7 +329,7 @@ Dans **Rangement → Séries → renommer les dossiers et les épisodes**, consu
 
 Les séries doivent avoir une année et un identifiant TMDb. Les épisodes doivent déjà se trouver dans des sous-dossiers de saison directs et avoir une numérotation vérifiable. Une collision ou un épisode ambigu exclut la série entière. Une vérification précédente en attente bloque le lancement, mais laisse la simulation accessible.
 
-Les épisodes doubles consécutifs déjà reconnus par Jellyfin sont renommés `Titre - S09E19-E20.mkv`. Pour les noms comme `Titre - 01 - Épisode.avi`, **Confirmer la numérotation** ajoute la saison d’après le nom du dossier.
+Les épisodes doubles consécutifs déjà reconnus par Jellyfin sont renommés `Titre - S09E19-E20.mkv`. Les fichiers à corriger se renomment directement sur la carte de la série : modifiez le nom proposé puis cliquez sur **Renommer**. Ce renommage direct ne sauvegarde pas l’état de lecture ; **Annuler ce renommage** reste disponible tant que la liste n’est pas actualisée.
 
 Chaque série a son propre journal. L’opération renomme les dossiers sur place et conserve les annexes. Une fois la réindexation terminée, vérifiez les lots depuis le journal pour contrôler les identités et restaurer les historiques. Annulez les renommages dans l’ordre inverse des opérations.
 
@@ -343,7 +343,7 @@ Dans **Séries → Renommer les dossiers et les épisodes**, le filtre regroupe 
 
 Dépliez les dossiers pour comparer leurs vidéos et bandes-annonces. « Isoler le dossier résiduel » est proposé uniquement pour une paire dont un seul dossier contient des vidéos hors bandes-annonces et dont l’autre contient uniquement des images, éventuellement un dossier trailers et ses aperçus, ou est vide. Une nouvelle comparaison précède chaque déplacement. Retrouvez le dossier dans le Journal pour le restaurer si le chemin est libre. Les dossiers contenant des épisodes ne sont jamais fusionnés automatiquement.
 
-Pour S0101 et les autres numéros compacts, contrôlez la liste avant de confirmer. Une réindexation et la vérification du lot dans le Journal suivent le renommage. Vérifiez manuellement les épisodes doubles et les numérotations ambiguës.
+Pour S0101 et les autres numéros compacts, le nom corrigé est proposé sur la carte de la série. Vérifiez manuellement les épisodes doubles et les numérotations ambiguës.
 
 Dans **Films → Comparer les collections en double**, les collections de même référence TMDb sont comparées selon les éléments visibles du profil administrateur. La comparaison est en lecture seule. La consolidation demande une confirmation.
 

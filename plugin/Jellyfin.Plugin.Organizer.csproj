@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyVersion>3.0.0.2</AssemblyVersion>
+    <AssemblyVersion>3.0.0.3</AssemblyVersion>
     <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
     <JellyfinBin Condition="'$(JellyfinBin)' == ''">/usr/lib/jellyfin/bin</JellyfinBin>
   </PropertyGroup>
@@ -11,7 +11,7 @@
     <EmbeddedResource Include="Configuration.html" LogicalName="OrganizerConfiguration.html" />
     <EmbeddedResource Include="OrganizerConfiguration.js" LogicalName="OrganizerConfiguration.js" />
     <EmbeddedResource Include="OrganizerConfiguration.css" LogicalName="OrganizerConfiguration.css" />
-    <None Update="batches.py;bulk_scan.py;fast_scan.py;workflows.py;maintenance.py;report_batch.py;quarantine_cleanup.py;cleanup_series.py;series_batch.py;normalize.py;films_batch.py;tracking.py;series_tree.py;diagnostics.py;duplicate_hub.py;run.py;logo.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="batches.py;bulk_scan.py;fast_scan.py;workflows.py;maintenance.py;report_batch.py;quarantine_cleanup.py;cleanup_series.py;series_batch.py;normalize.py;films_batch.py;tracking.py;series_tree.py;diagnostics.py;duplicate_hub.py;quickfix.py;run.py;logo.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../jellyfin_organizer.py" Link="jellyfin_organizer.py" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="MediaBrowser.Common" HintPath="$(JellyfinBin)/MediaBrowser.Common.dll" Private="false" />
     <Reference Include="MediaBrowser.Model" HintPath="$(JellyfinBin)/MediaBrowser.Model.dll" Private="false" />

@@ -135,52 +135,6 @@ def residual(action, key, jobs, refresh=True, planned=None):
     return dict(message=message+(b.refresh(job) if refresh else ""), job=job)
 
 
-def compact(show, episodes):
-    root = Path(show["path"])
-    b.require(root.parent==b.ROOT/"Serie" and not show.get("locked") and
-              show["providers"].get("Tmdb"), "Série à identifier")
-    rows, changes, numbers, names = [], [], set(), set()
-    for ep in sorted(episodes,key=lambda e:e["Path"]):
-        p = Path(ep["Path"])
-        match = re.fullmatch(r"(.+?)[ ._-]+[Ss](\d\d)(\d\d)",p.stem)
-        suffix = ""
-        if match:
-            season, number = map(int,match.groups()[1:])
-        else:
-            # « Titre - 01 - Nom de l'épisode » : la saison vient du dossier.
-            match = re.fullmatch(r"(.+?) - (\d{1,3})( - .+)?",p.stem)
-            if not match or w.numbering(p.stem):
-                continue
-            season, number = w.season_folder(p.parent.name), int(match[2])
-            suffix = match[3] or ""
-            b.require(season, "Dossier de saison non reconnu : "+p.parent.name)
-        b.require(p.parent.parent==root and p.suffix.lower() in w.org.VIDEO_EXTENSIONS
-                  and w.season_folder(p.parent.name)==season
-                  and season and number and not ep.get("IndexNumberEnd") and not ep.get("LockData")
-                  and not ep.get("LockedFields") and ep.get("ParentIndexNumber") in (None,season)
-                  and ep.get("IndexNumber") in (None,number) and (season,number) not in numbers
-                  and not any(e is not ep and (e.get("ParentIndexNumber"),e.get("IndexNumber"))==
-                              (season,number) for e in episodes), "Numérotation ambiguë")
-        numbers.add((season,number))
-        stem = match[1]+" - S%02dE%02d"%(season,number)+suffix
-        ids = ep.get("ProviderIds") or {}
-        row = dict(source=str(p),library="Serie",item=ep["Id"],episode=True,season=season,
-                   number=number,label=stem,providers=ids,before=ids,workflow="tree",
-                   compact=True,filename=stem+p.suffix,renames={})
-        w.attach(row,p,p.parent,sorted(p.parent.iterdir()))
-        for name,sig in row["files"]:
-            target=stem+name[len(p.stem):]
-            z=p.parent/target
-            b.require(not os.path.lexists(z) and str(z).casefold() not in names and
-                      len(os.fsencode(target))<=250, "Destination occupée")
-            names.add(str(z).casefold())
-            changes.append([str(p.parent/name),str(z),sig])
-            row["renames"][name]=target
-        rows.append(row)
-    b.require(rows,"Aucune correction simple")
-    return dict(rows=rows,tree=changes,source=str(root),target=str(root),series=show)
-
-
 def handle(action, ids, jobs):
     if action=="boxAudit":
         return box_audit()
@@ -211,10 +165,4 @@ def handle(action, ids, jobs):
     if action!="residualRestore":
         b.require(not b.pending_jobs(jobs) and not any(j["state"] in
                   ("moving","restoring","isolating") for j in jobs),"Terminez les lots en attente")
-    if action=="fixNumbers":
-        plans=[g["repair"] for g in tree.collect() if g.get("numberToken")==ids[0]]
-        b.require(len(plans)==1, "Correction périmée")
-        b.idle()
-        job=tree.apply(plans[0])
-        return dict(message="Numérotation corrigée. "+b.refresh(job))
     return residual(action,ids[0],jobs)

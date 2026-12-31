@@ -124,13 +124,11 @@ def collect():
             yield plan(s,groups[s["id"]])
         except (RuntimeError,OSError) as exc:
             problem=dict(source=s["path"],reason=str(exc),showId=s["id"])
-            if str(exc).startswith("Numérotation à confirmer"):
-                try:
-                    repair=diagnostics.compact(s,groups[s["id"]])
-                    problem.update(repair=repair,numberToken=b.identity(repair),
-                                   proposals=[[Path(a).name,Path(z).name] for a,z,_ in repair["tree"]])
-                except (RuntimeError,OSError) as error:
-                    problem["repairError"]=str(error)
+            try:
+                import quickfix
+                problem["files"]=quickfix.problems(Path(s["path"]),{i["Path"] for i in groups[s["id"]]})
+            except OSError:
+                pass
             yield problem
 
 
@@ -205,7 +203,7 @@ def handle(action,ids,jobs):
         result=[]
         for group in collect():
             if "reason" in group:
-                result.append({k:v for k,v in group.items() if k not in ("repair","residualStamp","keepSignature","keepVideos","oldId")})
+                result.append({k:v for k,v in group.items() if k not in ("residualStamp","keepSignature","keepVideos","oldId")})
                 continue
             result.append(dict(source=group["source"],target=group["target"],token=group["token"],
                                count=len(group["rows"]),changes=len(group["tree"]),
