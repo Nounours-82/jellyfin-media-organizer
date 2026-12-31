@@ -329,7 +329,7 @@ Dans **Rangement → Séries → renommer les dossiers et les épisodes**, consu
 
 Les séries doivent avoir une année et un identifiant TMDb. Les épisodes doivent déjà se trouver dans des sous-dossiers de saison directs et avoir une numérotation vérifiable. Une collision ou un épisode ambigu exclut la série entière. Une vérification précédente en attente bloque le lancement, mais laisse la simulation accessible.
 
-Les épisodes doubles consécutifs déjà reconnus par Jellyfin sont renommés `Titre - S09E19-E20.mkv`. Les fichiers à corriger se renomment directement sur la carte de la série : modifiez le nom proposé puis cliquez sur **Renommer**. Ce renommage direct ne sauvegarde pas l’état de lecture ; **Annuler ce renommage** reste disponible tant que la liste n’est pas actualisée.
+Les épisodes doubles consécutifs déjà reconnus par Jellyfin sont renommés `Titre - S09E19-E20.mkv`. Les fichiers à corriger se renomment directement sur la carte de la série : modifiez le nom proposé puis cliquez sur **Renommer**. Ce renommage direct ne sauvegarde pas l’état de lecture ; **Annuler** reste disponible tant que la liste n’est pas actualisée. Quand un épisode est découpé en parties (`part.1`, `part.2`), **Fusionner** les assemble sans réencodage ; les originaux restent dans `.organizer-originaux` à la racine des médias, sans purge automatique.
 
 Chaque série a son propre journal. L’opération renomme les dossiers sur place et conserve les annexes. Une fois la réindexation terminée, vérifiez les lots depuis le journal pour contrôler les identités et restaurer les historiques. Annulez les renommages dans l’ordre inverse des opérations.
 

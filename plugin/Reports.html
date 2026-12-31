@@ -1109,6 +1109,20 @@
       }
       const status=add(row,'p','');
       let undo=null;
+      const merges=[];
+      const lock=on=>{for(const f of fields) f.input.disabled=on; apply.disabled=on; for(const m of merges) m.disabled=on;};
+      const offerUndo=id=>{
+        undo=action(row,'Annuler',async()=>{
+          undo.disabled=true;
+          try {
+            const back=await request('quickUndo',[id]);
+            status.textContent=back.error||back.Error||back.message;
+            if(back.error||back.Error) {undo.disabled=false;return;}
+            undo.remove();
+            lock(false);
+          } catch {status.textContent='Annulation impossible, réessayez.';undo.disabled=false;}
+        });
+      };
       const apply=action(row,'Renommer',async()=>{
         const changed=fields.filter(f=>f.input.value.trim()!==f.file.name);
         if(!changed.length) {status.textContent='Modifiez au moins un nom.';return;}
@@ -1118,21 +1132,26 @@
           const d=await request('quickRename',[g.showId,...changed.flatMap(f=>[f.file.token,f.input.value.trim()])]);
           if(d.error||d.Error) {status.textContent=d.error||d.Error;apply.disabled=false;return;}
           status.textContent='✔ '+d.message+' Cliquez sur Actualiser après l’analyse.';
-          for(const f of fields) f.input.disabled=true;
+          lock(true);
           forgetPlans();
-          undo=action(row,'Annuler ce renommage',async()=>{
-            undo.disabled=true;
-            try {
-              const back=await request('quickUndo',[d.undo]);
-              status.textContent=back.error||back.Error||back.message;
-              if(back.error||back.Error) {undo.disabled=false;return;}
-              undo.remove();
-              for(const f of fields) f.input.disabled=false;
-              apply.disabled=false;
-            } catch {status.textContent='Annulation impossible, réessayez.';undo.disabled=false;}
-          });
+          offerUndo(d.undo);
         } catch {status.textContent='Réponse perdue. Cliquez sur Actualiser pour voir l’état des fichiers.';}
       });
+      for(const key of new Set(g.files.map(f=>f.merge).filter(Boolean))) {
+        const parts=g.files.filter(f=>f.merge===key).sort((a,b)=>a.part-b.part);
+        const button=action(row,'Fusionner les '+parts.length+' parties',async()=>{
+          lock(true);
+          status.textContent='Fusion en cours, cela peut prendre plusieurs minutes…';
+          try {
+            const d=await request('quickMerge',[g.showId,...parts.map(f=>f.token)]);
+            if(d.error||d.Error) {status.textContent=d.error||d.Error;lock(false);return;}
+            status.textContent='✔ '+d.message;
+            forgetPlans();
+            offerUndo(d.undo);
+          } catch {status.textContent='La page a perdu la réponse, mais la fusion continue sur le serveur. Patientez quelques minutes puis cliquez sur Actualiser.';}
+        });
+        merges.push(button);
+      }
     }
     async function request(op,ids) {
       const reply = await ApiClient.ajax({type:'POST',url:ApiClient.getUrl('Organizer/Reports/operation/'+op),

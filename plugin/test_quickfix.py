@@ -69,6 +69,41 @@ class QuickFixTests(unittest.TestCase):
         proposed={f["name"]:f["proposed"] for f in self.files()}
         self.assertEqual(proposed["The.Show.S01E19E20.FiNAL.1080p"],"Show - S01E19-E20")
 
+    def parts(self):
+        a=self.first.with_name("csi.s01e05.part.1.multi.mkv"); a.write_bytes(b"A")
+        c=a.with_name("csi.s01e05.part.2.multi.mkv"); c.write_bytes(b"B")
+        files={f["part"]:f for f in self.files() if f.get("merge")}
+        return a,c,["id",files[2]["token"],files[1]["token"]]
+
+    def fake(self,duration=20,tracks=("h264",)):
+        return (patch.object(quickfix,"probe",side_effect=lambda p:(tracks,duration if p.suffix==".part" else 10)),
+                patch.object(quickfix,"concat",side_effect=lambda src,out:out.write_bytes(b"".join(p.read_bytes() for p in src))),
+                patch.object(b,"ROOT",self.show.parent.parent))
+
+    def test_merge_parts_in_order_then_undo(self):
+        a,c,ids=self.parts()
+        out=a.with_name("Show - S01E05.mkv")
+        p,f,r=self.fake()
+        with p,f,r:
+            result=quickfix.merge(ids,[])
+            self.assertEqual(out.read_bytes(),b"AB")
+            self.assertFalse(a.exists() or c.exists())
+            quickfix.undo([result["undo"]],[])
+        self.assertTrue(a.exists() and c.exists() and not out.exists())
+
+    def test_merge_keeps_originals_on_bad_duration(self):
+        a,c,ids=self.parts()
+        p,f,r=self.fake(duration=11)
+        with p,f,r, self.assertRaises(RuntimeError):
+            quickfix.merge(ids,[])
+        self.assertTrue(a.exists() and c.exists())
+        self.assertEqual(list(a.parent.glob(".organizer-*")),[])
+
+    def test_merge_refuses_unrelated_files(self):
+        ids=["id",*(f["token"] for f in self.files())]
+        with self.assertRaises(RuntimeError):
+            quickfix.merge(ids,[])
+
     def test_lists_files_sharing_a_number(self):
         a=self.first.with_name("Show.S01E01.mkv")
         a.touch()

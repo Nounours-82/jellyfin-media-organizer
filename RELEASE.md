@@ -1,5 +1,10 @@
 ## Jellyfin Organizer 3.0.0
 
+### 3.0.0.4
+
+- Bouton de fusion des épisodes découpés en plusieurs parties, sans réencodage.
+- Nom standard proposé pour les fichiers numérotés à corriger.
+
 ### 3.0.0.3
 
 - Les fichiers à corriger se renomment directement sur la carte de la série, sans lot à vérifier.

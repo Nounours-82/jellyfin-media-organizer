@@ -1012,9 +1012,10 @@ def handle(action, ids):
             except BlockingIOError:
                 raise RuntimeError("Vérification en cours. Actualisez le Journal.")
             return auto_verify(action,ids,jobs)
-    if action in ("quickRename","quickUndo"):
+    if action in ("quickRename","quickMerge","quickUndo"):
         import quickfix
-        return (quickfix.rename if action=="quickRename" else quickfix.undo)(ids, jobs)
+        run = dict(quickRename=quickfix.rename,quickMerge=quickfix.merge,quickUndo=quickfix.undo)[action]
+        return run(ids, jobs)
     if action in ("residualMove","residualBatch","residualRestore"):
         import diagnostics
         return diagnostics.handle(action, ids, jobs)
