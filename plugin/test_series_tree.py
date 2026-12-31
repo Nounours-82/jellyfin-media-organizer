@@ -154,6 +154,47 @@ class TreeTests(unittest.TestCase):
         tree.restore(job)
         self.assertTrue(path.exists())
 
+    def test_number_without_season(self):
+        path=self.src.with_name("Old - 01 - Mystic Falls.avi")
+        self.src.rename(path)
+        ep=dict(self.ep,Path=str(path),ParentIndexNumber=None,IndexNumber=None)
+        group=diag.compact(self.show,[ep])
+        self.assertEqual(Path(group["tree"][0][1]).name,"Old - S01E01 - Mystic Falls.avi")
+        with self.assertRaises(RuntimeError):
+            diag.compact(self.show,[dict(ep,ParentIndexNumber=2)])
+
+    def test_season_folder_names(self):
+        for name in ("Saison 1","season_01","Old S01","Old - Saison 1 [1080p]"):
+            self.assertEqual(w.season_folder(name),1,name)
+        for name in ("Bonus","Saison 1 S02","S0101"):
+            self.assertIsNone(w.season_folder(name),name)
+
+    def test_double_episode_roundtrip(self):
+        path=self.src.with_name("Old.S09E19E20.FINAL.mkv")
+        self.src.rename(path)
+        ep=dict(self.ep,Path=str(path),ParentIndexNumber=9,IndexNumber=19,IndexNumberEnd=20)
+        group=tree.plan(self.show,[ep])
+        job=tree.apply(group)
+        dest=self.new/"Saison 09"/"Title - S09E19-E20.mkv"
+        self.assertTrue(dest.exists())
+        from collections import defaultdict
+        item=dict(ep,Path=str(dest),Id="new",SeriesId="newshow")
+        parents=[dict(self.show,id="newshow",path=str(self.new))]
+        with self.assertRaises(RuntimeError):
+            w.finish(job,"verify",defaultdict(list,{str(dest):[dict(item,IndexNumberEnd=None)]}),parents=parents)
+        w.finish(job,"verify",defaultdict(list,{str(dest):[item]}),parents=parents)
+        self.assertEqual(job["state"],"verified")
+        self.assertIn("<episodenumberend>20<",w.local_nfo({},job["rows"][0]))
+
+    def test_double_episode_limits(self):
+        self.assertEqual(w.episode_span("X S01E01-E02"),(1,1,2))
+        self.assertIsNone(w.episode_span("X S01E01E03"))
+        path=self.src.with_name("Old.S01E01E02.mkv")
+        self.src.rename(path)
+        ep=dict(self.ep,Path=str(path))
+        with self.assertRaises(RuntimeError):
+            tree.plan(self.show,[ep])
+
     def test_box_comparison_uses_ids(self):
         boxes=[dict(Id=i,Name=i,ProviderIds={"Tmdb":"123"}) for i in ("a","b")]
         film=dict(Id="x",Name="One")

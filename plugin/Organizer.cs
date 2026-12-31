@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Tasks;
 
-[assembly: System.Reflection.AssemblyVersion("3.0.0.1")]
+[assembly: System.Reflection.AssemblyVersion("3.0.0.2")]
 namespace Jellyfin.Plugin.Organizer;
 
 public sealed class Configuration : MediaBrowser.Model.Plugins.BasePluginConfiguration

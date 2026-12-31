@@ -41,12 +41,15 @@ def plan(show, episodes):
         season, number = item.get("ParentIndexNumber"), item.get("IndexNumber")
         require(p.parent.parent==old and p.parent.name.lower() not in ("trailers","extras","bonus")
                 and not p.parent.name.startswith((".", "@", "#")), "Épisode hors saison : "+p.name)
+        span = w.episode_span(p.stem)
         require(isinstance(season,int) and season>=0 and isinstance(number,int) and number>0
-                and w.numbering(p.stem)==(season,number) and len(w.EP.findall(p.stem))==1
-                and not w.MULTI_EP.search(p.stem), "Numérotation à confirmer : "+p.name)
-        require(not item.get("LockData") and not item.get("LockedFields") and not item.get("IndexNumberEnd")
-                and (season,number) not in numbers, "Épisode verrouillé, multiple ou en double")
-        numbers.add((season,number))
+                and span and span[:2]==(season,number), "Numérotation à confirmer : "+p.name)
+        last = span[2]
+        require((item.get("IndexNumberEnd") or number)==last, "Numérotation à confirmer : "+p.name)
+        covered = {(season,n) for n in range(number,last+1)}
+        require(not item.get("LockData") and not item.get("LockedFields")
+                and not covered & numbers, "Épisode verrouillé ou en double")
+        numbers |= covered
         ids = item.get("ProviderIds") or {}
         require(any(ids.get(k) for k in ("Tmdb","Tvdb","Imdb")), "Épisode sans référence : "+p.name)
         require(p.suffix.lower() in w.org.VIDEO_EXTENSIONS, "Format non pris en charge")
@@ -54,10 +57,12 @@ def plan(show, episodes):
         if p.parent not in siblings:
             siblings[p.parent] = sorted(p.parent.iterdir())
         dest = new/f"Saison {season:02d}"
-        stem = f"{title} - S{season:02d}E{number:02d}"
+        stem = f"{title} - S{season:02d}E{number:02d}"+(f"-E{last:02d}" if last>number else "")
         row = dict(source=str(p), library="Serie", item=item["Id"], episode=True,
                    season=season, number=number, label=stem, providers=ids, before=ids,
                    scope=show["id"], workflow="tree", seriesProviders=show["providers"])
+        if last>number:
+            row["number_end"] = last
         w.attach(row,p,dest,siblings[p.parent])
         row["filename"] = stem+p.suffix
         row["renames"] = {}
@@ -124,8 +129,8 @@ def collect():
                     repair=diagnostics.compact(s,groups[s["id"]])
                     problem.update(repair=repair,numberToken=b.identity(repair),
                                    proposals=[[Path(a).name,Path(z).name] for a,z,_ in repair["tree"]])
-                except (RuntimeError,OSError):
-                    pass
+                except (RuntimeError,OSError) as error:
+                    problem["repairError"]=str(error)
             yield problem
 
 

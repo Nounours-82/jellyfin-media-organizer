@@ -968,7 +968,7 @@
       const root=choices.get(library.value);
       const globalScope=!library.value && choices.size>0;
       const target=globalScope || (!!root && root!=='*' && /^[a-f0-9]{32}$/i.test(library.value));
-      el('DeskScan').hidden=simpleV3Beta || root==='*' || (library.value && !root);
+      el('DeskScan').hidden=root==='*' || (library.value && !root);
       el('DeskScan').disabled=!enabled || !target || deskScan || d.running || !!d.blockers?.length || !!d.queued;
       el('DeskScan').textContent=deskScan?'Indexation en cours…':globalScope?'Indexer tout le serveur':'Indexer cette médiathèque';
       el('DeskVerify').disabled=!enabled || !d.pending || d.running || deskScan || !!d.queued || !!d.blockers?.length;
@@ -1093,9 +1093,6 @@
     }
     function applyV3BetaUi() {
       for(const tab of navTabs) el(tab).hidden=!enabledTabs.includes(tab);
-      if(simpleV3Beta) {
-        el('DeskScan').hidden=true;
-      }
     }
     async function request(op,ids) {
       const reply = await ApiClient.ajax({type:'POST',url:ApiClient.getUrl('Organizer/Reports/operation/'+op),
@@ -1448,6 +1445,7 @@
                   'Vidéo non indexée':'Jellyfin ne relie pas ce fichier à une fiche. Comparez les épisodes indexés pour repérer un numéro déjà utilisé ou un épisode double.',
                   'Épisode sans référence':'Actualisez les métadonnées de cet épisode dans Jellyfin et vérifiez ses identifiants.'};
                 add(row,'p',advice[record.type]||'Contrôlez le dossier et son identification dans Jellyfin.');
+                if(g.repairError) add(row,'p','Correction automatique impossible : '+g.repairError,'org-sub');
                 if(g.showId) action(row,'Examiner les épisodes',()=>operate('episodes',[g.showId]));
                 if(record.type==='Vidéo non indexée' && g.showId) action(row,'Ouvrir Par saison',()=>operate('seriesPreview',[g.showId]));
                 if(record.type==='Épisode hors saison') action(row,'Ouvrir Par saison',()=>operate('seriesPreview',[g.showId]));

@@ -143,18 +143,26 @@ def compact(show, episodes):
     for ep in sorted(episodes,key=lambda e:e["Path"]):
         p = Path(ep["Path"])
         match = re.fullmatch(r"(.+?)[ ._-]+[Ss](\d\d)(\d\d)",p.stem)
-        if not match:
-            continue
-        season, number = map(int,match.groups()[1:])
+        suffix = ""
+        if match:
+            season, number = map(int,match.groups()[1:])
+        else:
+            # « Titre - 01 - Nom de l'épisode » : la saison vient du dossier.
+            match = re.fullmatch(r"(.+?) - (\d{1,3})( - .+)?",p.stem)
+            if not match or w.numbering(p.stem):
+                continue
+            season, number = w.season_folder(p.parent.name), int(match[2])
+            suffix = match[3] or ""
+            b.require(season, "Dossier de saison non reconnu : "+p.parent.name)
         b.require(p.parent.parent==root and p.suffix.lower() in w.org.VIDEO_EXTENSIONS
-                  and re.fullmatch(r"(?i)(saison|season) +0*"+str(season),p.parent.name)
+                  and w.season_folder(p.parent.name)==season
                   and season and number and not ep.get("IndexNumberEnd") and not ep.get("LockData")
                   and not ep.get("LockedFields") and ep.get("ParentIndexNumber") in (None,season)
                   and ep.get("IndexNumber") in (None,number) and (season,number) not in numbers
                   and not any(e is not ep and (e.get("ParentIndexNumber"),e.get("IndexNumber"))==
                               (season,number) for e in episodes), "Numérotation ambiguë")
         numbers.add((season,number))
-        stem = match[1]+" - S%02dE%02d"%(season,number)
+        stem = match[1]+" - S%02dE%02d"%(season,number)+suffix
         ids = ep.get("ProviderIds") or {}
         row = dict(source=str(p),library="Serie",item=ep["Id"],episode=True,season=season,
                    number=number,label=stem,providers=ids,before=ids,workflow="tree",

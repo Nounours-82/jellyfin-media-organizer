@@ -329,6 +329,8 @@ Dans **Rangement → Séries → renommer les dossiers et les épisodes**, consu
 
 Les séries doivent avoir une année et un identifiant TMDb. Les épisodes doivent déjà se trouver dans des sous-dossiers de saison directs et avoir une numérotation vérifiable. Une collision ou un épisode ambigu exclut la série entière. Une vérification précédente en attente bloque le lancement, mais laisse la simulation accessible.
 
+Les épisodes doubles consécutifs déjà reconnus par Jellyfin sont renommés `Titre - S09E19-E20.mkv`. Pour les noms comme `Titre - 01 - Épisode.avi`, **Confirmer la numérotation** ajoute la saison d’après le nom du dossier.
+
 Chaque série a son propre journal. L’opération renomme les dossiers sur place et conserve les annexes. Une fois la réindexation terminée, vérifiez les lots depuis le journal pour contrôler les identités et restaurer les historiques. Annulez les renommages dans l’ordre inverse des opérations.
 
 ### Vérification des annexes

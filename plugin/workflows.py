@@ -18,6 +18,32 @@ MULTI_EP = re.compile(r"(?i)(?<![a-z0-9])(?:s\d{1,2}[ ._-]*e\d{1,3}(?:[ ._-]*e\d
                       r"(?![a-z0-9])")
 
 
+DOUBLE_EP = re.compile(r"(?i)(?<![a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,3})((?:-?e\d{1,3})+)(?![a-z0-9])")
+
+
+def episode_span(stem):
+    """(saison, premier, dernier) pour un épisode simple ou des épisodes consécutifs S01E01E02."""
+    first = numbering(stem)
+    if not first or len(EP.findall(stem)) != 1:
+        return None
+    if not MULTI_EP.search(stem):
+        return (*first, first[1])
+    match = DOUBLE_EP.search(stem)
+    if not match:
+        return None
+    numbers = [int(match[2])] + [int(v) for v in re.findall(r"\d+", match[3])]
+    if numbers != list(range(numbers[0], numbers[-1]+1)):
+        return None
+    return int(match[1]), numbers[0], numbers[-1]
+
+
+def season_folder(name):
+    """Numéro de saison d'un dossier tel que « Saison 1 » ou « Titre S02 »."""
+    found = {int(v) for v in re.findall(
+        r"(?i)(?:^|[ ._-])(?:saison|season|s)[ ._-]*(\d{1,2})(?=$|[ ._-])", name)}
+    return found.pop() if len(found) == 1 else None
+
+
 def numbering(stem):
     match = EP.search(stem)
     if match:
@@ -468,6 +494,7 @@ def local_nfo(info, row):
     if row.get("episode"):
         add(root,"season",row["season"])
         add(root,"episode",row["number"])
+        add(root,"episodenumberend",row.get("number_end"))
     add(root,"premiered",(info.get("PremiereDate") or "")[:10])
     for key,tag in (("Genres","genre"),("Tags","tag"),("Taglines","tagline"),
                     ("ProductionLocations","country"),("Studios","studio")):
@@ -497,7 +524,7 @@ def capture(rows):
         require(dto.get("Path")==r["source"] and dto.get("Id")==r["item"],"Fiche déplacée")
         info={key:dto[key] for key in ("Name","OriginalTitle","Overview","ProductionYear","Genres",
               "ProviderIds","People","Studios","Tags","Taglines","ProductionLocations","OfficialRating",
-              "CommunityRating","CriticRating","PremiereDate","ParentIndexNumber","IndexNumber") if key in dto}
+              "CommunityRating","CriticRating","PremiereDate","ParentIndexNumber","IndexNumber","IndexNumberEnd") if key in dto}
         result.append(info)
         existing=any(name.lower().endswith(".nfo") for name,_ in r["files"])
         if r.get("manual") or r.get("workflow")=="anime":
@@ -512,6 +539,8 @@ def capture(rows):
             expected=(r["season"],r["number"])
             require(found==expected or (r.get("compact") and
                     found[0] in (None,expected[0]) and found[1] in (None,expected[1])),
+                    "Numéro d’épisode modifié")
+            require(not r.get("number_end") or info.get("IndexNumberEnd")==r["number_end"],
                     "Numéro d’épisode modifié")
         if not existing:
             info["nfo"]=local_nfo(info,r)
@@ -620,6 +649,13 @@ def resolve(job, reverse=False, index=None):
             season, number = i.get("ParentIndexNumber"), i.get("IndexNumber")
             if ((season is not None and season != r["season"]) or
                     (number is not None and number != r["number"])):
+                conflict.append(r["label"])
+                continue
+            end = i.get("IndexNumberEnd")
+            if r.get("number_end") and end is None:
+                incomplete.append(r["label"])
+                continue
+            if r.get("number_end") and end != r["number_end"]:
                 conflict.append(r["label"])
                 continue
             if r["workflow"]=="episodes" and i.get("SeriesId") and i["SeriesId"]!=r["scope"]:
