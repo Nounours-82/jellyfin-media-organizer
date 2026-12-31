@@ -64,6 +64,11 @@ class QuickFixTests(unittest.TestCase):
             quickfix.rename(self.request("New"),[job])
         self.assertTrue(self.first.exists())
 
+    def test_proposes_standard_name_for_double_episode(self):
+        self.first.with_name("The.Show.S01E19E20.FiNAL.1080p.mkv").touch()
+        proposed={f["name"]:f["proposed"] for f in self.files()}
+        self.assertEqual(proposed["The.Show.S01E19E20.FiNAL.1080p"],"Show - S01E19-E20")
+
     def test_lists_files_sharing_a_number(self):
         a=self.first.with_name("Show.S01E01.mkv")
         a.touch()

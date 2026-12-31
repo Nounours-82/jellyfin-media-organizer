@@ -32,6 +32,11 @@ def token(path):
     return b.identity([str(path), b.stamp(path)])
 
 
+def standard_name(title, span):
+    season, first, last = span
+    return "%s - S%02dE%02d" % (title, season, first)+("-E%02d" % last if last > first else "")
+
+
 def suggestion(path):
     season = w.season_folder(path.parent.name)
     match = COMPACT.fullmatch(path.stem)
@@ -56,15 +61,22 @@ def problems(root, indexed):
             issue = "Non reconnu par Jellyfin"
         found.append((path, span, issue))
     numbers = {(s[0], n) for _, s, issue in found if issue and s for n in range(s[1], s[2]+1)}
+    title = w.safe_title(re.sub(r"(?: \((?:19|20)\d\d\))?(?: \[tmdbid-\d+\])?$", "", root.name, flags=re.I))
     result = []
     for path, span, issue in found:
         if not issue and span and any((span[0], n) in numbers for n in range(span[1], span[2]+1)):
             issue = "Même numéro qu’un fichier à corriger"
         if not issue:
             continue
+        proposed = suggestion(path)
+        # Nom standard seulement si aucun autre fichier ne porte ce numéro.
+        if span and proposed == path.stem and not any(
+                other != path and s and s[0] == span[0] and s[1] <= span[2] and span[1] <= s[2]
+                for other, s, _ in found):
+            proposed = standard_name(title, span)
         try:
             result.append(dict(token=token(path), folder=str(path.parent.relative_to(root)),
-                               name=path.stem, ext=path.suffix, proposed=suggestion(path),
+                               name=path.stem, ext=path.suffix, proposed=proposed,
                                issue=issue, size=path.stat().st_size))
         except (RuntimeError, OSError):
             continue
