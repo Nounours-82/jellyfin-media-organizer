@@ -14,7 +14,7 @@ https://raw.githubusercontent.com/Nounours-82/jellyfin-media-organizer/main/mani
 
 ## Installation
 
-Le paquet 2.2 cible **Jellyfin 12.4.0 sous Linux**. Il inclut la DLL et les scripts. Les chemins ci-dessous sont fixes. Vérifiez la compatibilité de votre installation avant d’ajouter le dépôt.
+Le paquet 3.0 cible **Jellyfin 12.4.0 sous Linux**. Il inclut la DLL et les scripts. Les chemins ci-dessous sont fixes. Vérifiez la compatibilité de votre installation avant d’ajouter le dépôt.
 
 - Jellyfin doit répondre sur `http://127.0.0.1:8096` depuis son propre environnement.
 - Python 3.10 ou supérieur doit être disponible sous `/usr/bin/python3`. La comparaison des versions utilise `/usr/lib/jellyfin-ffmpeg/ffprobe`.
@@ -43,7 +43,7 @@ Dans le tableau de bord Jellyfin, ouvrir **Extensions > Jellyfin Organizer > Par
 
 La clé API peut aussi être configurée dans **Extensions > Jellyfin Organizer > Paramètres**. Elle est stockée dans la configuration du plugin et transmise aux scripts du serveur. Laisser le champ vide ne change pas la clé actuelle; le bouton de suppression revient au fichier `api.env` en repli.
 
-Depuis une version 2.1 installée manuellement, conserver le dossier d’état et le fichier de configuration. Terminer tout lot en attente avant la mise à jour. La version 2.2 utilise les scripts fournis dans le ZIP.
+Depuis une version 2.1 installée manuellement, conserver le dossier d’état et le fichier de configuration. Terminer tout lot en attente avant la mise à jour. Les versions 2.2 et suivantes utilisent les scripts fournis dans le ZIP.
 
 ## Ranger depuis l’extension
 
@@ -172,11 +172,11 @@ Le nettoyage produit une liste à examiner et ne supprime aucun fichier.
 
 ## Construire une version
 
-Avec le SDK .NET 8 (ou supérieur) et les bibliothèques de Jellyfin 12.4, synchroniser la version dans `plugin/meta.json`, `plugin/Organizer.cs` et le projet .NET. Actualiser `RELEASE.md` puis exécuter depuis la racine du dépôt.
+Avec le SDK .NET 10 et les bibliothèques de Jellyfin 12.4, synchroniser la version dans `plugin/meta.json`, `plugin/Organizer.cs` et le projet .NET. Actualiser `RELEASE.md` puis exécuter depuis la racine du dépôt.
 
 ```bash
 dotnet build plugin -c Release -p:JellyfinBin=/usr/lib/jellyfin/bin
-python3 package_plugin.py plugin/bin/Release/net8.0/Jellyfin.Plugin.Organizer.dll
+python3 package_plugin.py plugin/bin/Release/net10.0/Jellyfin.Plugin.Organizer.dll
 ```
 
 Publier le ZIP et son fichier SHA-256 depuis `dist/` dans une release GitHub portant le tag `v` suivi des quatre composantes de la version. Vérifier le téléchargement public et publier le manifeste à la racine de la branche `main`. Les versions publiées conservent leurs URL et leurs empreintes.

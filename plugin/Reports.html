@@ -968,7 +968,7 @@
       const root=choices.get(library.value);
       const globalScope=!library.value && choices.size>0;
       const target=globalScope || (!!root && root!=='*' && /^[a-f0-9]{32}$/i.test(library.value));
-      el('DeskScan').hidden=root==='*' || (library.value && !root);
+      el('DeskScan').hidden=simpleV3Beta || root==='*' || (library.value && !root);
       el('DeskScan').disabled=!enabled || !target || deskScan || d.running || !!d.blockers?.length || !!d.queued;
       el('DeskScan').textContent=deskScan?'Indexation en cours…':globalScope?'Indexer tout le serveur':'Indexer cette médiathèque';
       el('DeskVerify').disabled=!enabled || !d.pending || d.running || deskScan || !!d.queued || !!d.blockers?.length;

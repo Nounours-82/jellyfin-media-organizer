@@ -37,7 +37,7 @@ public sealed class ReportsController : ControllerBase
     private static readonly Regex Allowed = new(@"\A(scan|dry-run|cleanup|api-check)-[0-9]{8}T[0-9]{6}Z\.json\z");
 
     [HttpGet]
-    public IActionResult ListReports() => Ok(new DirectoryInfo(Root).EnumerateFiles("*.json")
+    public IActionResult ListReports() => !Directory.Exists(Root) ? Ok(Array.Empty<string>()) : Ok(new DirectoryInfo(Root).EnumerateFiles("*.json")
         .Where(f => Allowed.IsMatch(f.Name) && f.LinkTarget == null)
         .OrderByDescending(f => f.LastWriteTimeUtc).Select(f => f.Name).ToArray());
 

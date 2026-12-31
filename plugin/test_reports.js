@@ -516,6 +516,9 @@ vm.runInNewContext(html.split('<script>')[1].split('</script>')[0], context);
       await nodes['#orgReplan'].onclick();
       assert.equal(reads,before+1);
     }
+    // La version bêta masque l'indexation, même après actualisation du panneau.
+    await nodes['#orgDeskRefresh'].onclick();
+    assert.equal(nodes['#orgDeskScan'].hidden,true,'DeskScan réaffiché en mode bêta');
     console.log('Rapports : sélection filtrée et protections OK');
     console.log('Ouverture, identification TMDb, sélection, exclusions, filtre et confirmation OK');
 })();
